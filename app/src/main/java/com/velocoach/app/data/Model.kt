@@ -45,7 +45,10 @@ data class WorkoutBlockEntity(
     val powerLow: Int,
     val powerHigh: Int,
     val repetitions: Int = 1,
-    val recoverySeconds: Int = 0
+    val recoverySeconds: Int = 0,
+    // Nom de l'exercice (musculation) ou du bloc, façon Strava : "Squats",
+    // "Pompes"... Vide pour les blocs classiques (le type est affiché).
+    val label: String = ""
 )
 
 @Entity(

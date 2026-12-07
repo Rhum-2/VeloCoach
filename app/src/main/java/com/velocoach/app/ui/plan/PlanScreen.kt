@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,7 +41,9 @@ import com.velocoach.app.data.WorkoutWithBlocks
 import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WeeklyPlanner
 import com.velocoach.app.domain.WorkoutMath
+import com.velocoach.app.domain.WorkoutTemplates
 import com.velocoach.app.domain.Weeks
+import com.velocoach.app.ui.components.TemplatePickerDialog
 
 @Composable
 fun PlanScreen(
@@ -53,6 +56,7 @@ fun PlanScreen(
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val generating by viewModel.generating.collectAsStateWithLifecycle()
     var assignDay by remember { mutableStateOf<Long?>(null) }
+    var catalogDay by remember { mutableStateOf<Long?>(null) }
     var showGenerateDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -115,6 +119,23 @@ fun PlanScreen(
             onCreateWorkout = {
                 assignDay = null
                 onCreateWorkout()
+            },
+            onOpenCatalog = {
+                assignDay = null
+                catalogDay = day
+            }
+        )
+    }
+
+    // Catalogue de séances (vélo / course / muscu) : la séance créée est
+    // directement assignée au jour choisi, n'importe quel jour de la semaine.
+    catalogDay?.let { day ->
+        TemplatePickerDialog(
+            onDismiss = { catalogDay = null },
+            onEmptyWorkout = null,
+            onPick = { template ->
+                viewModel.createAndAssign(day, template)
+                catalogDay = null
             }
         )
     }
@@ -231,41 +252,47 @@ private fun AssignWorkoutDialog(
     workouts: List<WorkoutWithBlocks>,
     onDismiss: () -> Unit,
     onAssign: (Long) -> Unit,
-    onCreateWorkout: () -> Unit
+    onCreateWorkout: () -> Unit,
+    onOpenCatalog: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Assigner une séance") },
         text = {
-            if (workouts.isEmpty()) {
-                Column {
+            Column {
+                if (workouts.isEmpty()) {
                     Text("Aucune séance dans ta bibliothèque.")
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(onClick = onCreateWorkout) { Text("Créer une séance") }
-                }
-            } else {
-                LazyColumn(modifier = Modifier.height(280.dp)) {
-                    itemsIndexed(workouts, key = { _, w -> w.workout.id }) { _, workout ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(workout.workout.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    text = Sports.label(workout.workout.sport) + " · " +
-                                        WorkoutMath.formatDuration(
-                                            WorkoutMath.totalDurationSeconds(workout.blocks)
-                                        ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                } else {
+                    LazyColumn(modifier = Modifier.height(240.dp)) {
+                        itemsIndexed(workouts, key = { _, w -> w.workout.id }) { _, workout ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(workout.workout.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        text = Sports.label(workout.workout.sport) + " · " +
+                                            WorkoutMath.formatDuration(
+                                                WorkoutMath.totalDurationSeconds(workout.blocks)
+                                            ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = { onAssign(workout.workout.id) }) { Text("Choisir") }
                             }
-                            TextButton(onClick = { onAssign(workout.workout.id) }) { Text("Choisir") }
                         }
                     }
+                }
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onOpenCatalog, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ Nouvelle séance (catalogue vélo / course / muscu)")
                 }
             }
         },

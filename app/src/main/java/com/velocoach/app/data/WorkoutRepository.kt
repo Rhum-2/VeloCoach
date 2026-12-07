@@ -54,7 +54,8 @@ class WorkoutRepository(
                 powerLow = block.powerLow,
                 powerHigh = block.powerHigh,
                 repetitions = block.repetitions,
-                recoverySeconds = block.recoverySeconds
+                recoverySeconds = block.recoverySeconds,
+                label = block.label
             )
         }
         return saveWorkout(workout, blocks)

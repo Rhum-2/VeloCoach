@@ -50,6 +50,7 @@ import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WorkoutMath
 import com.velocoach.app.ui.VeloCoachViewModelFactory
 import com.velocoach.app.ui.components.PowerProfileChart
+import com.velocoach.app.ui.components.blockTitle
 import com.velocoach.app.ui.components.colorFor
 import com.velocoach.app.ui.components.labelFor
 
@@ -223,7 +224,7 @@ private fun BlockCard(
             )
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(labelFor(block.type), style = MaterialTheme.typography.titleSmall)
+                Text(blockTitle(block, sport), style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = Sports.blockSummary(block, sport, ftp = 0),
                     style = MaterialTheme.typography.bodySmall,
@@ -249,6 +250,7 @@ private fun BlockEditDialog(
 ) {
     val isInterval = block.type == BlockType.INTERVAL
     val isStrength = sport == "STRENGTH"
+    var label by remember { mutableStateOf(block.label) }
     var durationMinutes by remember { mutableStateOf((block.durationSeconds / 60).toString()) }
     var durationSeconds by remember { mutableStateOf(block.durationSeconds.toString()) }
     var powerLow by remember { mutableStateOf(block.powerLow.toString()) }
@@ -258,9 +260,23 @@ private fun BlockEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(labelFor(block.type)) },
+        title = {
+            Text(
+                if (isStrength) "Exercice" else labelFor(block.type)
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isStrength) {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it.take(60) },
+                        label = { Text("Nom de l'exercice") },
+                        placeholder = { Text("Squats, Pompes...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
                 when {
                     isInterval -> {
                         NumberField("Durée d'un effort (s)", durationSeconds) { durationSeconds = it }
@@ -287,6 +303,7 @@ private fun BlockEditDialog(
             TextButton(onClick = {
                 val newBlock = when {
                     isInterval -> block.copy(
+                        label = label.trim(),
                         durationSeconds = (durationSeconds.toIntOrNull() ?: block.durationSeconds)
                             .coerceAtLeast(1),
                         repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
@@ -295,6 +312,7 @@ private fun BlockEditDialog(
                         powerHigh = (powerHigh.toIntOrNull() ?: block.powerHigh).coerceIn(0, 400)
                     )
                     isStrength -> block.copy(
+                        label = label.trim(),
                         durationSeconds = (durationSeconds.toIntOrNull() ?: block.durationSeconds)
                             .coerceAtLeast(1),
                         repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
@@ -303,6 +321,7 @@ private fun BlockEditDialog(
                         powerHigh = 0
                     )
                     else -> block.copy(
+                        label = label.trim(),
                         durationSeconds = ((durationMinutes.toIntOrNull() ?: (block.durationSeconds / 60)) * 60)
                             .coerceAtLeast(60),
                         powerLow = (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400),

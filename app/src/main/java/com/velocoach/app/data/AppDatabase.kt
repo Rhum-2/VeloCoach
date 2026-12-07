@@ -140,6 +140,13 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Nom d'exercice sur chaque bloc (musculation façon Strava).
+        db.execSQL("ALTER TABLE blocks ADD COLUMN label TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -170,7 +177,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         RideEntity::class,
         ActivityEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

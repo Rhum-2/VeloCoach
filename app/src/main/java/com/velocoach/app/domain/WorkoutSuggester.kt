@@ -19,7 +19,9 @@ object WorkoutSuggester {
         val powerLow: Int,
         val powerHigh: Int,
         val repetitions: Int = 1,
-        val recoverySeconds: Int = 0
+        val recoverySeconds: Int = 0,
+        // Nom d'exercice pour la musculation ("Squats", "Pompes"...).
+        val label: String = ""
     )
 
     data class Suggestion(

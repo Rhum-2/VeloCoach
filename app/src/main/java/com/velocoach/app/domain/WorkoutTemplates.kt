@@ -232,7 +232,8 @@ object WorkoutTemplates {
                 powerLow = 0,
                 powerHigh = 0,
                 repetitions = exercise.sets,
-                recoverySeconds = exercise.recoverySeconds
+                recoverySeconds = exercise.recoverySeconds,
+                label = exercise.label
             )
         }
     )

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,8 +49,9 @@ import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WorkoutMath
 import com.velocoach.app.ui.VeloCoachViewModelFactory
 import com.velocoach.app.ui.components.PowerProfileChart
+import com.velocoach.app.ui.components.blockTitle
 import com.velocoach.app.ui.components.colorFor
-import com.velocoach.app.ui.components.labelFor
+import com.velocoach.app.util.FitExporter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +66,7 @@ fun WorkoutDetailScreen(
 ) {
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val ftp by viewModel.ftp.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -161,6 +164,14 @@ fun WorkoutDetailScreen(
                     }
                 }
                 item {
+                    Button(
+                        onClick = { FitExporter.share(context, current) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Exporter vers Garmin (.fit)")
+                    }
+                }
+                item {
                     Text("Structure", style = MaterialTheme.typography.titleMedium)
                 }
                 itemsIndexed(current.blocks.sortedBy { it.orderIndex }) { _, block ->
@@ -176,7 +187,7 @@ fun WorkoutDetailScreen(
                             )
                             Spacer(modifier = Modifier.size(12.dp))
                             Column {
-                                Text(labelFor(block.type), style = MaterialTheme.typography.titleSmall)
+                                Text(blockTitle(block, current.workout.sport), style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = Sports.blockSummary(block, current.workout.sport, ftp),
                                     style = MaterialTheme.typography.bodySmall,

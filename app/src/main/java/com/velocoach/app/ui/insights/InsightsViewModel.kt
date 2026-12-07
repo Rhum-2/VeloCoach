@@ -222,7 +222,8 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
                     powerLow = block.powerLow,
                     powerHigh = block.powerHigh,
                     repetitions = block.repetitions,
-                    recoverySeconds = block.recoverySeconds
+                    recoverySeconds = block.recoverySeconds,
+                    label = block.label
                 )
             }
             val workoutId = repo.saveWorkout(workout, blocks)

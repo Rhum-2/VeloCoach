@@ -7,6 +7,7 @@ import com.velocoach.app.data.BlockType
 import com.velocoach.app.data.MIGRATION_1_2
 import com.velocoach.app.data.MIGRATION_2_3
 import com.velocoach.app.data.MIGRATION_3_4
+import com.velocoach.app.data.MIGRATION_4_5
 import com.velocoach.app.data.WorkoutBlockEntity
 import com.velocoach.app.data.WorkoutEntity
 import com.velocoach.app.data.WorkoutRepository
@@ -19,7 +20,7 @@ class VeloCoachApp : Application() {
 
     val database: AppDatabase by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, "velocoach.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 

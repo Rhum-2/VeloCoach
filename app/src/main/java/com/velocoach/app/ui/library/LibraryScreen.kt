@@ -13,11 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.velocoach.app.data.WorkoutWithBlocks
 import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WorkoutMath
-import com.velocoach.app.domain.WorkoutTemplates
+import com.velocoach.app.ui.components.TemplatePickerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,62 +108,7 @@ fun LibraryScreen(
     }
 }
 
-/** Catalogue de séances suggérées, à la manière de l'onglet Entraînement de Strava. */
-@Composable
-private fun TemplatePickerDialog(
-    onDismiss: () -> Unit,
-    onEmptyWorkout: () -> Unit,
-    onPick: (WorkoutTemplates.Template) -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Nouvelle séance") },
-        text = {
-            LazyColumn(modifier = Modifier.height(380.dp)) {
-                item {
-                    TextButton(onClick = onEmptyWorkout, modifier = Modifier.fillMaxWidth()) {
-                        Text("Séance vierge (créer de zéro)")
-                    }
-                    HorizontalDivider()
-                }
-                listOf(
-                    Sports.RIDE to "Vélo",
-                    Sports.RUN to "Course à pied",
-                    Sports.STRENGTH to "Musculation"
-                ).forEach { (sport, label) ->
-                    item {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                        )
-                    }
-                    items(WorkoutTemplates.bySport(sport)) { template ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                        ) {
-                            Text(template.name, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = template.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            TextButton(onClick = { onPick(template) }) {
-                                Text("Utiliser ce modèle")
-                            }
-                            HorizontalDivider()
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
-    )
-}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

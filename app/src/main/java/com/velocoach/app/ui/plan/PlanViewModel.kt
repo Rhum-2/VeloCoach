@@ -53,6 +53,14 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repo.assignToDay(epochDay, workoutId) }
     }
 
+    /** Crée une séance depuis le catalogue et l'assigne directement au jour choisi. */
+    fun createAndAssign(epochDay: Long, template: com.velocoach.app.domain.WorkoutTemplates.Template) {
+        viewModelScope.launch {
+            val workoutId = repo.createFromTemplate(template)
+            repo.assignToDay(epochDay, workoutId)
+        }
+    }
+
     fun removeEntry(epochDay: Long, workoutId: Long) {
         viewModelScope.launch { repo.removeEntry(epochDay, workoutId) }
     }

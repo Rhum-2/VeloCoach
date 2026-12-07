@@ -99,10 +99,27 @@ app/src/main/java/com/velocoach/app/
 
 En ligne de commande : `./gradlew assembleDebug` (APK dans `app/build/outputs/apk/debug/`).
 
+## Exercices nommés (musculation façon Strava)
+
+Chaque bloc de musculation porte un **nom d'exercice** (« Squats au poids du corps », « Pompes », « Planche »...) : visible dans le détail, l'éditeur et le planning. Dans l'éditeur, touche un bloc muscu pour renommer l'exercice, régler les séries, la durée d'une série et la récupération. La base de données migre automatiquement (v4 → v5, champ `label`).
+
+## Ajouter une séance n'importe quel jour
+
+- Sur l'onglet **Semaine**, touche un jour (même déjà rempli) : « Assigner une séance » liste ta bibliothèque, et « **+ Nouvelle séance (catalogue vélo / course / muscu)** » crée une séance du catalogue et la place directement sur ce jour.
+- La course à pied et la muscu se combinent librement avec le vélo, matin et soir.
+
+## Exporter vers Garmin Connect (.fit)
+
+1. Ouvre une séance (détail) → **« Exporter vers Garmin (.fit) »**.
+2. Envoie le fichier où tu veux : à toi-même par e-mail, Google Drive, ou directement via l'app Garmin Connect (« Partager » → Garmin Connect) — ou importe-le sur [connect.garmin.com](https://connect.garmin.com) → **Entraînement → Séances → Importer**.
+3. La séance apparaît dans ta bibliothèque Garmin avec sa structure complète (échauffement, efforts % FTP, récupérations, retour au calme) et se synchronise ensuite sur ta montre/compteur.
+
+L'encodeur FIT (`FitWorkoutEncoder.kt`) est écrit en Kotlin pur : fichier workout FIT officiel (FileId / Workout / WorkoutStep), cibles puissance en % FTP, intervalles étendus en steps effort/récup.
+
 ## Feuille de route
 
 1. **Guide d'exécution** : lecteur de séance pas-à-pas avec alertes de transitions.
 2. **Plan sur plusieurs semaines** : progression automatique de la charge vers un objectif daté.
 3. **Capteurs Bluetooth** : home trainers FTMS, capteurs puissance/cadence/cardio.
-4. **Export .fit / .zwo** : exporter les séances structurées vers un GPS Garmin ou Zwift.
+4. **Export .zwo** : exporter les séances structurées vers Zwift (l'export .fit est livré).
 5. **Suivi GPS en direct** : le service d'enregistrement reste disponible dans le code pour une réactivation future.
