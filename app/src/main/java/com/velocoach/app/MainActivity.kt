@@ -1,13 +1,14 @@
 package com.velocoach.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -25,22 +26,41 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.velocoach.app.strava.OAuthCallback
 import com.velocoach.app.ui.detail.WorkoutDetailScreen
 import com.velocoach.app.ui.editor.WorkoutEditorScreen
+import com.velocoach.app.ui.insights.InsightsScreen
 import com.velocoach.app.ui.library.LibraryScreen
 import com.velocoach.app.ui.navigation.Routes
 import com.velocoach.app.ui.plan.PlanScreen
 import com.velocoach.app.ui.profile.ProfileScreen
-import com.velocoach.app.ui.ride.RideScreen
 import com.velocoach.app.ui.theme.VeloCoachTheme
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleOAuthIntent(intent)
         setContent {
             VeloCoachTheme {
                 VeloCoachRoot()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOAuthIntent(intent)
+    }
+
+    /**
+     * Retour OAuth Strava : le navigateur renvoie vers velocoach://oauth?code=…
+     * On transmet le code au ViewModel de l'écran Forme via OAuthCallback.
+     */
+    private fun handleOAuthIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "velocoach" && data.host == "oauth") {
+            OAuthCallback.code.value = data.getQueryParameter("code")
         }
     }
 }
@@ -53,7 +73,7 @@ fun VeloCoachRoot() {
     val showBottomBar = currentRoute in listOf(
         Routes.PLAN,
         Routes.LIBRARY,
-        Routes.RIDE,
+        Routes.INSIGHTS,
         Routes.PROFILE
     )
 
@@ -74,10 +94,10 @@ fun VeloCoachRoot() {
                         label = { Text("Séances") }
                     )
                     NavigationBarItem(
-                        selected = currentRoute == Routes.RIDE,
-                        onClick = { navigateTopLevel(navController, Routes.RIDE) },
-                        icon = { Icon(Icons.Outlined.DirectionsBike, contentDescription = null) },
-                        label = { Text("Sortie") }
+                        selected = currentRoute == Routes.INSIGHTS,
+                        onClick = { navigateTopLevel(navController, Routes.INSIGHTS) },
+                        icon = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                        label = { Text("Forme") }
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.PROFILE,
@@ -106,8 +126,8 @@ fun VeloCoachRoot() {
                     onCreateWorkout = { navController.navigate(Routes.editor(-1L)) }
                 )
             }
-            composable(Routes.RIDE) {
-                RideScreen()
+            composable(Routes.INSIGHTS) {
+                InsightsScreen()
             }
             composable(Routes.PROFILE) {
                 ProfileScreen()

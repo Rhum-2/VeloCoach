@@ -20,4 +20,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     fun setFtp(watts: Int) {
         viewModelScope.launch { repo.saveFtp(watts) }
     }
+
+    fun setGoal(goal: String) {
+        viewModelScope.launch { repo.saveGoal(goal) }
+    }
 }

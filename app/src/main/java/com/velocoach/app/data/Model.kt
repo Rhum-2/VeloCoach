@@ -80,7 +80,31 @@ data class PlanEntryWithWorkout(
 @Entity(tableName = "athlete_profile")
 data class AthleteProfileEntity(
     @PrimaryKey val id: Long = 1,
-    val ftpWatts: Int = 0
+    val ftpWatts: Int = 0,
+    val goal: String = "FITNESS"
+)
+
+/**
+ * Activité importée (Strava, Garmin via GPX, ou autre).
+ * Les points GPS sont stockés en JSON (comme pour RideEntity) pour dessiner
+ * la trace sur la carte sans dépendance externe.
+ */
+@Entity(
+    tableName = "activities",
+    indices = [Index(value = ["externalId"], unique = true)]
+)
+data class ActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val source: String,
+    val externalId: String = "",
+    val name: String,
+    val startTime: Long,
+    val durationSeconds: Long,
+    val distanceMeters: Double,
+    val averagePowerWatts: Int = 0,
+    val averageHeartRate: Int = 0,
+    val tss: Double = 0.0,
+    val pointsJson: String = ""
 )
 
 @Entity(tableName = "rides")

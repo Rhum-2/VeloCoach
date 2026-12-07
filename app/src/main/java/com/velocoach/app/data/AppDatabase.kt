@@ -70,6 +70,9 @@ interface AthleteProfileDao {
     @Query("SELECT * FROM athlete_profile WHERE id = 1")
     fun observe(): Flow<AthleteProfileEntity?>
 
+    @Query("SELECT * FROM athlete_profile WHERE id = 1")
+    suspend fun get(): AthleteProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(profile: AthleteProfileEntity)
 }
@@ -82,6 +85,25 @@ interface RideDao {
 
     @Insert
     suspend fun insert(ride: RideEntity): Long
+}
+
+@Dao
+interface ActivityDao {
+
+    @Query("SELECT * FROM activities ORDER BY startTime DESC")
+    fun observeAll(): Flow<List<ActivityEntity>>
+
+    @Query("SELECT * FROM activities ORDER BY startTime DESC")
+    suspend fun getAllOnce(): List<ActivityEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(activities: List<ActivityEntity>): List<Long>
+
+    @Query("SELECT COUNT(*) FROM activities")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM activities WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -103,15 +125,37 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS activities (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "source TEXT NOT NULL, " +
+                "externalId TEXT NOT NULL, " +
+                "name TEXT NOT NULL, " +
+                "startTime INTEGER NOT NULL, " +
+                "durationSeconds INTEGER NOT NULL, " +
+                "distanceMeters REAL NOT NULL, " +
+                "averagePowerWatts INTEGER NOT NULL, " +
+                "averageHeartRate INTEGER NOT NULL, " +
+                "tss REAL NOT NULL, " +
+                "pointsJson TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_activities_externalId ON activities (externalId)")
+        db.execSQL("ALTER TABLE athlete_profile ADD COLUMN goal TEXT NOT NULL DEFAULT 'FITNESS'")
+    }
+}
+
 @Database(
     entities = [
         WorkoutEntity::class,
         WorkoutBlockEntity::class,
         PlanEntryEntity::class,
         AthleteProfileEntity::class,
-        RideEntity::class
+        RideEntity::class,
+        ActivityEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -119,4 +163,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun planDao(): PlanDao
     abstract fun athleteProfileDao(): AthleteProfileDao
     abstract fun rideDao(): RideDao
+    abstract fun activityDao(): ActivityDao
 }

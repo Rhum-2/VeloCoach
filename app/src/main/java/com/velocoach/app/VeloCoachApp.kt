@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.velocoach.app.data.AppDatabase
 import com.velocoach.app.data.BlockType
 import com.velocoach.app.data.MIGRATION_1_2
+import com.velocoach.app.data.MIGRATION_2_3
 import com.velocoach.app.data.WorkoutBlockEntity
 import com.velocoach.app.data.WorkoutEntity
 import com.velocoach.app.data.WorkoutRepository
@@ -17,7 +18,7 @@ class VeloCoachApp : Application() {
 
     val database: AppDatabase by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, "velocoach.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 
@@ -26,7 +27,8 @@ class VeloCoachApp : Application() {
             database.workoutDao(),
             database.planDao(),
             database.athleteProfileDao(),
-            database.rideDao()
+            database.rideDao(),
+            database.activityDao()
         )
     }
 

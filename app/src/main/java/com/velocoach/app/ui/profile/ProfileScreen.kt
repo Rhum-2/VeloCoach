@@ -93,6 +93,29 @@ fun ProfileScreen(
                 }
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Objectif", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Le coach adaptatif choisit le type de séances selon cet objectif " +
+                            "et ta forme du moment (onglet Forme).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.velocoach.app.domain.WorkoutSuggester.GOALS.forEach { goal ->
+                            androidx.compose.material3.FilterChip(
+                                selected = (profile?.goal ?: "FITNESS") == goal,
+                                onClick = { viewModel.setGoal(goal) },
+                                label = {
+                                    Text(com.velocoach.app.domain.WorkoutSuggester.goalLabel(goal))
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             val currentFtp = profile?.ftpWatts ?: 0
             if (currentFtp > 0) {
                 Card(modifier = Modifier.fillMaxWidth()) {

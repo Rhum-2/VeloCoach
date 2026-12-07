@@ -4,7 +4,8 @@ class WorkoutRepository(
     private val workoutDao: WorkoutDao,
     private val planDao: PlanDao,
     private val athleteProfileDao: AthleteProfileDao,
-    private val rideDao: RideDao
+    private val rideDao: RideDao,
+    private val activityDao: ActivityDao
 ) {
 
     fun observeWorkouts() = workoutDao.observeAll()
@@ -41,10 +42,28 @@ class WorkoutRepository(
     fun observeProfile() = athleteProfileDao.observe()
 
     suspend fun saveFtp(ftpWatts: Int) {
-        athleteProfileDao.upsert(AthleteProfileEntity(ftpWatts = ftpWatts))
+        val current = athleteProfileDao.get()
+        athleteProfileDao.upsert(
+            (current ?: AthleteProfileEntity()).copy(ftpWatts = ftpWatts)
+        )
+    }
+
+    suspend fun saveGoal(goal: String) {
+        val current = athleteProfileDao.get()
+        athleteProfileDao.upsert(
+            (current ?: AthleteProfileEntity()).copy(goal = goal)
+        )
     }
 
     fun observeRides() = rideDao.observeAll()
 
     suspend fun saveRide(ride: RideEntity): Long = rideDao.insert(ride)
+
+    fun observeActivities() = activityDao.observeAll()
+
+    suspend fun getAllActivitiesOnce() = activityDao.getAllOnce()
+
+    suspend fun saveActivities(activities: List<ActivityEntity>) = activityDao.insertAll(activities)
+
+    suspend fun deleteActivity(id: Long) = activityDao.delete(id)
 }
