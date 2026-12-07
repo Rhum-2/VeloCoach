@@ -54,12 +54,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Retour OAuth Strava : le navigateur renvoie vers velocoach://oauth?code=…
+     * Retour OAuth Strava : le navigateur renvoie vers velocoach://velocoach.app?code=…
      * On transmet le code au ViewModel de l'écran Forme via OAuthCallback.
      */
     private fun handleOAuthIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == "velocoach" && data.host == "oauth") {
+        if (data.scheme == "velocoach" && data.host == "velocoach.app") {
             OAuthCallback.code.value = data.getQueryParameter("code")
         }
     }

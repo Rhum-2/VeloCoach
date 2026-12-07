@@ -156,7 +156,12 @@ class StravaClient(private val prefs: StravaPrefs) {
     }
 
     companion object {
-        const val REDIRECT_URI = "velocoach://oauth"
+        /**
+         * Doit correspondre au champ « Authorization Callback Domain » de
+         * l'application Strava : redirect_uri = scheme://callback_domain.
+         * Ici : scheme "velocoach", callback domain "velocoach.app".
+         */
+        const val REDIRECT_URI = "velocoach://velocoach.app"
 
         /** "2024-01-01T10:00:00Z" → epoch millis. */
         fun parseIsoDate(iso: String): Long = try {

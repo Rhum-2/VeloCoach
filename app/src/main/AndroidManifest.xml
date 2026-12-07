@@ -21,12 +21,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Retour OAuth Strava : velocoach://oauth?code=… -->
+            <!-- Retour OAuth Strava : velocoach://velocoach.app?code=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="velocoach" android:host="oauth" />
+                <data android:scheme="velocoach" android:host="velocoach.app" />
             </intent-filter>
         </activity>
 
