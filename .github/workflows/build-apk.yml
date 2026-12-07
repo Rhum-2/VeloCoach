@@ -62,22 +62,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 90
 
-      # Publication en release « latest » : c'est cette release que l'app
-      # consulte pour la mise à jour intégrée (tag build-<run_number>).
-      - name: Publish to "latest" release
+      # Publication en release « build-<n> » : c'est cette release que l'app
+      # consulte pour la mise à jour intégrée (le tag porte le versionCode).
+      - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "build-${{ github.run_number }}" \
             app/build/outputs/apk/debug/app-debug.apk \
             --title "VeloCoach 1.0.${{ github.run_number }}" \
-            --notes "Version automatique du $$(date -u +%d/%m/%Y à %H:%M UTC)" \
+            --notes "Version automatique du $(date -u +%d/%m/%Y à %H:%M UTC)" \
             --latest
-          # Repartage du même APK sous le tag fixe "latest" pour un lien stable
-          gh release create "latest" \
-            app/build/outputs/apk/debug/app-debug.apk \
-            --title "Dernière version" \
-            --notes "Version automatique build-${{ github.run_number }}" \
-            --clobber || \
-          gh release upload "latest" \
-            app/build/outputs/apk/debug/app-debug.apk --clobber
