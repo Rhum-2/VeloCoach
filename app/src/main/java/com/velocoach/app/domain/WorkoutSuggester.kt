@@ -93,9 +93,9 @@ object WorkoutSuggester {
 
     private fun endurance(totalSeconds: Int, goal: String): Suggestion {
         val title = if (goal == "GRANFONDO" || goal == "RANDO") {
-            "Endurance longue — ${TrainingMath.hours(totalSeconds.toLong())}"
+            "Endurance longue — ${ActivityFormat.hours(totalSeconds.toLong())}"
         } else {
-            "Endurance fondamentale — ${TrainingMath.hours(totalSeconds.toLong())}"
+            "Endurance fondamentale — ${ActivityFormat.hours(totalSeconds.toLong())}"
         }
         return Suggestion(
             title = title,

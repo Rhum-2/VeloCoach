@@ -9,6 +9,7 @@ import com.velocoach.app.data.ActivityEntity
 import com.velocoach.app.data.AthleteProfileEntity
 import com.velocoach.app.data.WorkoutBlockEntity
 import com.velocoach.app.data.WorkoutEntity
+import com.velocoach.app.domain.ActivityFormat
 import com.velocoach.app.domain.Shape
 import com.velocoach.app.domain.TrainingMath
 import com.velocoach.app.domain.TrainingStatus
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,7 +197,7 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
                     pointsJson = PointsJson.encode(parsed.points.map { it.lat to it.lon })
                 )
                 repo.saveActivities(listOf(activity))
-                _message.value = "« ${activity.name} » importée (${TrainingMath.kilometers(activity.distanceMeters)})."
+                _message.value = "« ${activity.name} » importée (${ActivityFormat.kilometers(activity.distanceMeters)})."
             } catch (e: Exception) {
                 _message.value = "Erreur d'import : ${e.message}"
             }

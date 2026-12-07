@@ -221,8 +221,8 @@ private fun FormCard(status: com.velocoach.app.domain.TrainingStatus, activities
                 Stat("Charge 7 j", status.tss7.toInt().toString(), Modifier.weight(1f))
             }
             Text(
-                "7 jours : ${TrainingMath.kilometers(km7)} · ${TrainingMath.hours(hours7)}\n" +
-                    "28 jours : ${TrainingMath.kilometers(km28)} · ${TrainingMath.hours(hours28)}",
+                "7 jours : ${ActivityFormat.kilometers(km7)} · ${ActivityFormat.hours(hours7)}\n" +
+                    "28 jours : ${ActivityFormat.kilometers(km28)} · ${ActivityFormat.hours(hours28)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -369,7 +369,7 @@ private fun SuggestionCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "${TrainingMath.hours(totalSeconds.toLong())} · " +
+                    "${ActivityFormat.hours(totalSeconds.toLong())} · " +
                         "${WorkoutSuggester.averagePowerPercent(suggestion.blocks)} % FTP",
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -456,8 +456,8 @@ private fun ActivityCard(
                     }
                 }
                 Text(
-                    "${TrainingMath.hours(activity.durationSeconds)} · " +
-                        "${TrainingMath.kilometers(activity.distanceMeters)} · " +
+                    "${ActivityFormat.hours(activity.durationSeconds)} · " +
+                        "${ActivityFormat.kilometers(activity.distanceMeters)} · " +
                         "TSS ${activity.tss.toInt()}" +
                         (if (activity.averagePowerWatts > 0) " · ${activity.averagePowerWatts} W moy." else ""),
                     style = MaterialTheme.typography.bodySmall
