@@ -253,6 +253,8 @@ object FitWorkoutEncoder {
             out.write(((v shr 24) and 0xFF).toInt())
         }
 
+        fun writeU32(v: Int) = writeU32(v.toLong())
+
         fun writeBytes(bytes: ByteArray) { out.write(bytes) }
 
         /** Définition de message : architecture little-endian + champs (num, taille, type). */
