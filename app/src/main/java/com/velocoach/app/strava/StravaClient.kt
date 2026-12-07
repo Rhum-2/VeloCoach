@@ -125,13 +125,11 @@ class StravaClient(private val prefs: StravaPrefs) {
         return readJson(connection)
     }
 
-    private fun getArray(urlString: String, token: String) = org.json.JSONArray(
-        run {
-            val connection = open(urlString, "GET")
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            readJson(connection).toString()
-        }
-    )
+    private fun getArray(urlString: String, token: String): org.json.JSONArray {
+        val connection = open(urlString, "GET")
+        connection.setRequestProperty("Authorization", "Bearer $token")
+        return org.json.JSONArray(readBody(connection))
+    }
 
     private fun open(urlString: String, method: String): HttpURLConnection {
         val connection = URL(urlString).openConnection() as HttpURLConnection
@@ -141,7 +139,7 @@ class StravaClient(private val prefs: StravaPrefs) {
         return connection
     }
 
-    private fun readJson(connection: HttpURLConnection): JSONObject {
+    private fun readBody(connection: HttpURLConnection): String {
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.let {
@@ -152,7 +150,11 @@ class StravaClient(private val prefs: StravaPrefs) {
                 "Strava a répondu $code. Vérifie ton client_id / client_secret et ta connexion. ($text)"
             )
         }
-        return JSONObject(text)
+        return text
+    }
+
+    private fun readJson(connection: HttpURLConnection): JSONObject {
+        return JSONObject(readBody(connection))
     }
 
     companion object {
