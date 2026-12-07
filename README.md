@@ -99,6 +99,20 @@ app/src/main/java/com/velocoach/app/
 
 En ligne de commande : `./gradlew assembleDebug` (APK dans `app/build/outputs/apk/debug/`).
 
+## Installer l'APK sur un téléphone
+
+**Option A — depuis Android Studio (le plus simple)**
+
+1. `git pull origin main` puis **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
+2. Clique sur **locate** dans la notification (ou `app/build/outputs/apk/debug/app-debug.apk`).
+3. Transfère `app-debug.apk` sur le téléphone (e-mail, Drive, câble USB), puis touche le fichier et accepte « Installer depuis des sources inconnues ».
+
+**Option B — télécharger l'APK depuis GitHub (automatique)**
+
+Chaque mise à jour du déclenche une compilation GitHub Actions : ouvre
+[github.com/Rhum-2/VeloCoach/actions](https://github.com/Rhum-2/VeloCoach/actions),
+clique sur le dernier run **Build APK** et télécharge l'artefact **velocoach-debug-apk**.
+
 ## Exercices nommés (musculation façon Strava)
 
 Chaque bloc de musculation porte un **nom d'exercice** (« Squats au poids du corps », « Pompes », « Planche »...) : visible dans le détail, l'éditeur et le planning. Dans l'éditeur, touche un bloc muscu pour renommer l'exercice, régler les séries, la durée d'une série et la récupération. La base de données migre automatiquement (v4 → v5, champ `label`).
