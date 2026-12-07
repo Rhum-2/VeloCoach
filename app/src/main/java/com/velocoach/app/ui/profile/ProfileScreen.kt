@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.velocoach.app.util.AppUpdater
-import com.velocoach.app.util.UpdateState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
