@@ -20,6 +20,7 @@ data class WorkoutEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val description: String = "",
+    val sport: String = "RIDE",
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -57,7 +58,8 @@ data class WorkoutBlockEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["epochDay"], unique = true), Index("workoutId")]
+    // Plusieurs séances possibles par jour (matin / soir, sports différents).
+    indices = [Index("epochDay"), Index("workoutId")]
 )
 data class PlanEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

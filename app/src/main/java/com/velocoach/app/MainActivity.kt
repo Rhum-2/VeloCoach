@@ -123,7 +123,8 @@ fun VeloCoachRoot() {
             composable(Routes.LIBRARY) {
                 LibraryScreen(
                     onOpenWorkout = { workoutId -> navController.navigate(Routes.detail(workoutId)) },
-                    onCreateWorkout = { navController.navigate(Routes.editor(-1L)) }
+                    onCreateWorkout = { navController.navigate(Routes.editor(-1L)) },
+                    onTemplateCreated = { workoutId -> navController.navigate(Routes.editor(workoutId)) }
                 )
             }
             composable(Routes.INSIGHTS) {

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.WorkoutWithBlocks
+import com.velocoach.app.domain.WorkoutTemplates
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -19,5 +20,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun delete(workoutId: Long) {
         viewModelScope.launch { repo.deleteWorkout(workoutId) }
+    }
+
+    /** Crée une séance depuis un modèle du catalogue puis renvoie son id. */
+    fun createFromTemplate(template: WorkoutTemplates.Template, onCreated: (Long) -> Unit) {
+        viewModelScope.launch {
+            val id = repo.createFromTemplate(template)
+            onCreated(id)
+        }
     }
 }

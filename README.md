@@ -20,11 +20,15 @@ App Android native (Kotlin + Jetpack Compose) de **coach vélo adaptatif**, dans
 - **Strava (automatique)** : connexion OAuth officielle dans l'onglet Forme — les dernières activités vélo (distance, durée, puissance moyenne, trace) sont synchronisées en un tap. Il faut créer une application personnelle sur [strava.com/settings/api](https://www.strava.com/settings/api) (gratuit) et saisir le Client ID / Client Secret dans l'app.
 - **Garmin (fichier GPX)** : pas d'API personnelle chez Garmin (leur Health API est réservée aux entreprises) → export .gpx depuis [connect.garmin.com](https://connect.garmin.com) (activité → ⚙ → Exporter GPX) puis bouton **Importer un fichier .gpx** dans l'onglet Forme. Le calcul de distance/durée/TSS est fait par l'app.
 
-### Créateur de séances (onglets **Semaine** et **Séances**)
-- **Planning hebdomadaire** : vue semaine, assignation d'une séance à un jour, retrait.
-- **Bibliothèque de séances** : durée totale, intensité moyenne (% FTP), suppression.
-- **Éditeur structuré** : blocs échauffement / continu / intervalles (répétitions + récupération) / retour au calme, plage de puissance % FTP, profil de puissance en direct.
-- **Détail de séance** : profil, stats, watts cibles bloc par bloc (si FTP renseignée).
+### Créateur de séances et planificateur (onglets **Semaine** et **Séances**)
+- **Générateur de semaine** : un bouton remplit la semaine type — 2 séances de 15 km par jour du lundi au vendredi (dont 2 jours d'intensité : fractionné mardi, tempo jeudi), **sortie longue le samedi** (au choix : 2 h 30 dehors ou home trainer), dimanche libre. Les jours déjà remplis ne sont pas modifiés.
+- **Plusieurs séances par jour** : matin/soir, sports mélangés, suppression séance par séance.
+- **Catalogue de séances suggérées** (à la manière de l'onglet Entraînement de Strava) :
+  - *Vélo* : spin de récupération 15 km, vélo de base 15 km, endurance progressive, tempo soutenu, fractionné court, seuil, home trainer sweet spot, sortie longue 2 h 30
+  - *Course à pied* : footing 30 min, fractionné 8 × 400 m, seuil 2 × 10 min, sortie longue 1 h
+  - *Musculation* : corps entier, tronc solide (abdos/gainage), impacts et atterrissages (spécifique course), puissance membres inférieurs
+- **Éditeur structuré** : blocs échauffement / continu / intervalles (répétitions + récupération) / retour au calme, plage de puissance % FTP (vélo) ou % allure seuil (course), séries × durée (muscu), profil de puissance en direct.
+- **Détail de séance** : profil, stats adaptées au sport, watts cibles bloc par bloc (si FTP renseignée).
 - **Profil** : FTP + zones d'entraînement + objectif.
 - **100 % local** : persistance Room, jetons Strava stockés sur le téléphone uniquement.
 
@@ -42,7 +46,7 @@ App Android native (Kotlin + Jetpack Compose) de **coach vélo adaptatif**, dans
 | Langage | Kotlin 1.9 |
 | UI | Jetpack Compose + Material 3 |
 | Architecture | MVVM (ViewModel + StateFlow + Repository) |
-| Persistance | Room (KSP), migration v1→v2→v3 |
+| Persistance | Room (KSP), migration v1→v2→v3→v4 |
 | Strava | OAuth2 + REST via HttpURLConnection (zéro dépendance) |
 | Min SDK | 26 (Android 8.0) |
 
@@ -59,7 +63,10 @@ app/src/main/java/com/velocoach/app/
 ├── domain/
 │   ├── WorkoutMath.kt           # Durées, intensité moyenne, formatage, semaines
 │   ├── TrainingMath.kt          # TSS, CTL/ATL, forme, volumes
-│   └── WorkoutSuggester.kt      # Règles de séances conseillées
+│   ├── WorkoutSuggester.kt      # Règles de séances conseillées (selon la forme)
+│   ├── WorkoutTemplates.kt      # Catalogue vélo / course / muscu
+│   ├── WeeklyPlanner.kt         # Générateur de semaine 2×15 km + week-end
+│   └── Sports.kt                # Libellés et conventions par sport
 ├── strava/
 │   ├── StravaClient.kt          # OAuth + API activités (HttpURLConnection)
 │   ├── StravaPrefs.kt           # Jetons stockés localement

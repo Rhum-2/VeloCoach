@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.BlockType
 import com.velocoach.app.data.WorkoutBlockEntity
+import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WorkoutMath
 import com.velocoach.app.ui.VeloCoachViewModelFactory
 import com.velocoach.app.ui.components.PowerProfileChart
@@ -126,7 +127,17 @@ fun WorkoutEditorScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Intensité : ${WorkoutMath.averagePowerPercent(state.blocks)} % FTP",
+                            text = if (state.sport == "STRENGTH") {
+                                "Volume : " + WorkoutMath.formatDuration(
+                                    state.blocks.sumOf { b ->
+                                        b.repetitions.coerceAtLeast(1) * b.durationSeconds +
+                                            b.recoverySeconds * (b.repetitions - 1).coerceAtLeast(0)
+                                    }
+                                )
+                            } else {
+                                "Intensité : ${WorkoutMath.averagePowerPercent(state.blocks)} " +
+                                    Sports.intensityLabel(state.sport)
+                            },
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -166,6 +177,7 @@ fun WorkoutEditorScreen(
             itemsIndexed(state.blocks) { index, block ->
                 BlockCard(
                     block = block,
+                    sport = state.sport,
                     onEdit = { editingIndex = index },
                     onRemove = { viewModel.removeBlock(index) }
                 )
@@ -180,6 +192,7 @@ fun WorkoutEditorScreen(
         } else {
             BlockEditDialog(
                 block = block,
+                sport = state.sport,
                 onDismiss = { editingIndex = null },
                 onConfirm = { updated ->
                     viewModel.updateBlock(index, updated)
@@ -194,6 +207,7 @@ fun WorkoutEditorScreen(
 @Composable
 private fun BlockCard(
     block: WorkoutBlockEntity,
+    sport: String,
     onEdit: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -211,13 +225,7 @@ private fun BlockCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(labelFor(block.type), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = if (block.type == BlockType.INTERVAL) {
-                        "${block.repetitions} × ${block.durationSeconds} s @ " +
-                            "${block.powerLow}–${block.powerHigh} % · récup ${block.recoverySeconds} s"
-                    } else {
-                        "${WorkoutMath.formatDuration(block.durationSeconds)} @ " +
-                            "${block.powerLow}–${block.powerHigh} % FTP"
-                    },
+                    text = Sports.blockSummary(block, sport, ftp = 0),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -235,10 +243,12 @@ private fun BlockCard(
 @Composable
 private fun BlockEditDialog(
     block: WorkoutBlockEntity,
+    sport: String,
     onDismiss: () -> Unit,
     onConfirm: (WorkoutBlockEntity) -> Unit
 ) {
     val isInterval = block.type == BlockType.INTERVAL
+    val isStrength = sport == "STRENGTH"
     var durationMinutes by remember { mutableStateOf((block.durationSeconds / 60).toString()) }
     var durationSeconds by remember { mutableStateOf(block.durationSeconds.toString()) }
     var powerLow by remember { mutableStateOf(block.powerLow.toString()) }
@@ -251,21 +261,32 @@ private fun BlockEditDialog(
         title = { Text(labelFor(block.type)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isInterval) {
-                    NumberField("Durée d'un effort (s)", durationSeconds) { durationSeconds = it }
-                    NumberField("Répétitions", repetitions) { repetitions = it }
-                    NumberField("Récupération entre efforts (s)", recovery) { recovery = it }
-                } else {
-                    NumberField("Durée (min)", durationMinutes) { durationMinutes = it }
+                when {
+                    isInterval -> {
+                        NumberField("Durée d'un effort (s)", durationSeconds) { durationSeconds = it }
+                        NumberField("Répétitions", repetitions) { repetitions = it }
+                        NumberField("Récupération entre efforts (s)", recovery) { recovery = it }
+                    }
+                    isStrength -> {
+                        NumberField("Durée d'une série (s)", durationSeconds) { durationSeconds = it }
+                        NumberField("Séries", repetitions) { repetitions = it }
+                        NumberField("Récupération entre séries (s)", recovery) { recovery = it }
+                    }
+                    else -> {
+                        NumberField("Durée (min)", durationMinutes) { durationMinutes = it }
+                    }
                 }
-                NumberField("Puissance min (% FTP)", powerLow) { powerLow = it }
-                NumberField("Puissance max (% FTP)", powerHigh) { powerHigh = it }
+                if (!isStrength) {
+                    val unit = if (sport == "RUN") "% allure" else "% FTP"
+                    NumberField("Intensité min ($unit)", powerLow) { powerLow = it }
+                    NumberField("Intensité max ($unit)", powerHigh) { powerHigh = it }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val newBlock = if (isInterval) {
-                    block.copy(
+                val newBlock = when {
+                    isInterval -> block.copy(
                         durationSeconds = (durationSeconds.toIntOrNull() ?: block.durationSeconds)
                             .coerceAtLeast(1),
                         repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
@@ -273,8 +294,15 @@ private fun BlockEditDialog(
                         powerLow = (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400),
                         powerHigh = (powerHigh.toIntOrNull() ?: block.powerHigh).coerceIn(0, 400)
                     )
-                } else {
-                    block.copy(
+                    isStrength -> block.copy(
+                        durationSeconds = (durationSeconds.toIntOrNull() ?: block.durationSeconds)
+                            .coerceAtLeast(1),
+                        repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
+                        recoverySeconds = (recovery.toIntOrNull() ?: block.recoverySeconds).coerceAtLeast(0),
+                        powerLow = 0,
+                        powerHigh = 0
+                    )
+                    else -> block.copy(
                         durationSeconds = ((durationMinutes.toIntOrNull() ?: (block.durationSeconds / 60)) * 60)
                             .coerceAtLeast(60),
                         powerLow = (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400),

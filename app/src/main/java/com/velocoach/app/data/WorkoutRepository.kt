@@ -34,8 +34,34 @@ class WorkoutRepository(
     suspend fun deleteWorkout(id: Long) = workoutDao.deleteWorkout(id)
 
     suspend fun assignToDay(epochDay: Long, workoutId: Long) {
-        planDao.upsert(PlanEntryEntity(epochDay = epochDay, workoutId = workoutId))
+        // Plusieurs séances possibles par jour : on ajoute, on ne remplace pas.
+        planDao.insert(PlanEntryEntity(epochDay = epochDay, workoutId = workoutId))
     }
+
+    /** Crée une séance complète depuis un modèle du catalogue et renvoie son id. */
+    suspend fun createFromTemplate(template: com.velocoach.app.domain.WorkoutTemplates.Template): Long {
+        val workout = WorkoutEntity(
+            name = template.name,
+            description = template.description,
+            sport = template.sport
+        )
+        val blocks = template.blocks.mapIndexed { index, block ->
+            WorkoutBlockEntity(
+                workoutId = 0,
+                orderIndex = index,
+                type = block.type,
+                durationSeconds = block.durationSeconds,
+                powerLow = block.powerLow,
+                powerHigh = block.powerHigh,
+                repetitions = block.repetitions,
+                recoverySeconds = block.recoverySeconds
+            )
+        }
+        return saveWorkout(workout, blocks)
+    }
+
+    suspend fun removeEntry(epochDay: Long, workoutId: Long) =
+        planDao.deleteEntry(epochDay, workoutId)
 
     suspend fun removeFromDay(epochDay: Long) = planDao.deleteForDay(epochDay)
 

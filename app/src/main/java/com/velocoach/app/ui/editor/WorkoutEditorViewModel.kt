@@ -15,6 +15,7 @@ data class EditorState(
     val id: Long = 0,
     val name: String = "",
     val description: String = "",
+    val sport: String = "RIDE",
     val blocks: List<WorkoutBlockEntity> = emptyList()
 )
 
@@ -34,6 +35,7 @@ class WorkoutEditorViewModel(
                         id = existing.workout.id,
                         name = existing.workout.name,
                         description = existing.workout.description,
+                        sport = existing.workout.sport,
                         blocks = existing.blocks.sortedBy { it.orderIndex }
                     )
                 }
@@ -50,6 +52,22 @@ class WorkoutEditorViewModel(
     }
 
     fun addBlock(type: BlockType) {
+        if (_state.value.sport == "STRENGTH") {
+            // Bloc muscu : 1 exercice = 3 séries de 40 s, récup 60 s.
+            _state.value = _state.value.copy(
+                blocks = _state.value.blocks + WorkoutBlockEntity(
+                    workoutId = 0,
+                    orderIndex = 0,
+                    type = BlockType.STEADY,
+                    durationSeconds = 40,
+                    powerLow = 0,
+                    powerHigh = 0,
+                    repetitions = 3,
+                    recoverySeconds = 60
+                )
+            )
+            return
+        }
         val block = when (type) {
             BlockType.WARMUP -> simple(600, 40, 60, type)
             BlockType.STEADY -> simple(1800, 60, 70, type)
@@ -91,7 +109,8 @@ class WorkoutEditorViewModel(
             val workout = WorkoutEntity(
                 id = current.id,
                 name = current.name.ifBlank { "Séance sans nom" },
-                description = current.description
+                description = current.description,
+                sport = current.sport
             )
             val ordered = current.blocks.mapIndexed { index, block -> block.copy(orderIndex = index) }
             app.repository.saveWorkout(workout, ordered)

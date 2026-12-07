@@ -1,5 +1,6 @@
 package com.velocoach.app.ui.plan
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.velocoach.app.data.WorkoutWithBlocks
+import com.velocoach.app.domain.Sports
+import com.velocoach.app.domain.WeeklyPlanner
 import com.velocoach.app.domain.WorkoutMath
 import com.velocoach.app.domain.Weeks
 
@@ -47,7 +51,9 @@ fun PlanScreen(
     val weekStart by viewModel.weekStart.collectAsStateWithLifecycle()
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
+    val generating by viewModel.generating.collectAsStateWithLifecycle()
     var assignDay by remember { mutableStateOf<Long?>(null) }
+    var showGenerateDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -67,19 +73,32 @@ fun PlanScreen(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Semaine suivante")
             }
         }
+        Button(
+            onClick = { showGenerateDialog = true },
+            enabled = !generating,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (generating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.height(18.dp).width(18.dp),
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text("Générer ma semaine (2 × 15 km / jour)")
+        }
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed((0..6).toList()) { _, index ->
                 val epochDay = weekStart + index
-                val workout = plan[epochDay]
+                val sessions = plan[epochDay] ?: emptyList()
                 DayCard(
                     epochDay = epochDay,
-                    workout = workout,
-                    onClick = {
-                        if (workout != null) onOpenWorkout(workout.workout.id) else assignDay = epochDay
-                    },
-                    onRemove = { viewModel.remove(epochDay) }
+                    sessions = sessions,
+                    onOpenSession = { onOpenWorkout(it) },
+                    onRemoveSession = { workoutId -> viewModel.removeEntry(epochDay, workoutId) },
+                    onAddSession = { assignDay = epochDay }
                 )
             }
         }
@@ -99,20 +118,51 @@ fun PlanScreen(
             }
         )
     }
+
+    if (showGenerateDialog) {
+        AlertDialog(
+            onDismissRequest = { showGenerateDialog = false },
+            title = { Text("Générer la semaine") },
+            text = {
+                Text(
+                    "Lundi → vendredi : 2 séances de 15 km par jour, dont 2 jours " +
+                        "d'intensité (mardi et jeudi). Choisis la séance du samedi ; " +
+                        "le dimanche reste libre (repos, muscu ou course).\n\n" +
+                        "Les jours déjà remplis ne sont pas modifiés."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.LONG_RIDE)
+                    showGenerateDialog = false
+                }) { Text("Sortie longue") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.HOME_TRAINER)
+                        showGenerateDialog = false
+                    }) { Text("Home trainer") }
+                    TextButton(onClick = { showGenerateDialog = false }) { Text("Annuler") }
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DayCard(
     epochDay: Long,
-    workout: WorkoutWithBlocks?,
-    onClick: () -> Unit,
-    onRemove: () -> Unit
+    sessions: List<WorkoutWithBlocks>,
+    onOpenSession: (Long) -> Unit,
+    onRemoveSession: (Long) -> Unit,
+    onAddSession: () -> Unit
 ) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onAddSession, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(56.dp)) {
                 Text(
@@ -127,33 +177,49 @@ private fun DayCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                if (workout != null) {
-                    Text(
-                        text = workout.workout.name,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = "${WorkoutMath.formatDuration(WorkoutMath.totalDurationSeconds(workout.blocks))} · " +
-                            "${WorkoutMath.averagePowerPercent(workout.blocks)} % FTP",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
+                if (sessions.isEmpty()) {
                     Text(
                         text = "Repos",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Toucher pour planifier",
+                        text = "Toucher pour planifier une séance",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-            if (workout != null) {
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Filled.Close, contentDescription = "Retirer la séance")
+                } else {
+                    sessions.forEach { session ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 4.dp)
+                                    .clickable { onOpenSession(session.workout.id) }
+                            ) {
+                                Text(
+                                    text = session.workout.name,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = Sports.label(session.workout.sport) + " · " +
+                                        WorkoutMath.formatDuration(
+                                            WorkoutMath.totalDurationSeconds(session.blocks)
+                                        ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { onRemoveSession(session.workout.id) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Retirer la séance")
+                            }
+                        }
+                    }
+                    Text(
+                        text = "+ Ajouter une séance",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -179,7 +245,7 @@ private fun AssignWorkoutDialog(
                 }
             } else {
                 LazyColumn(modifier = Modifier.height(280.dp)) {
-                    items(workouts, key = { it.workout.id }) { workout ->
+                    itemsIndexed(workouts, key = { _, w -> w.workout.id }) { _, workout ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -189,9 +255,10 @@ private fun AssignWorkoutDialog(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(workout.workout.name, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    text = WorkoutMath.formatDuration(
-                                        WorkoutMath.totalDurationSeconds(workout.blocks)
-                                    ),
+                                    text = Sports.label(workout.workout.sport) + " · " +
+                                        WorkoutMath.formatDuration(
+                                            WorkoutMath.totalDurationSeconds(workout.blocks)
+                                        ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

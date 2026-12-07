@@ -60,6 +60,12 @@ interface PlanDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: PlanEntryEntity)
 
+    @Insert
+    suspend fun insert(entry: PlanEntryEntity)
+
+    @Query("DELETE FROM plan_entries WHERE epochDay = :epochDay AND workoutId = :workoutId")
+    suspend fun deleteEntry(epochDay: Long, workoutId: Long)
+
     @Query("DELETE FROM plan_entries WHERE epochDay = :epochDay")
     suspend fun deleteForDay(epochDay: Long)
 }
@@ -125,6 +131,15 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE workouts ADD COLUMN sport TEXT NOT NULL DEFAULT 'RIDE'")
+        // Plusieurs séances par jour : index unique remplacé par un index simple.
+        db.execSQL("DROP INDEX IF EXISTS index_plan_entries_epochDay")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_plan_entries_epochDay ON plan_entries (epochDay)")
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -155,7 +170,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         RideEntity::class,
         ActivityEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

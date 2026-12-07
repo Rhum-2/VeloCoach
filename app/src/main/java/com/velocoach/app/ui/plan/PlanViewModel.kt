@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.WorkoutWithBlocks
+import com.velocoach.app.domain.WeeklyPlanner
 import com.velocoach.app.domain.Weeks
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,31 +25,59 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     private val _weekStart = MutableStateFlow(Weeks.currentWeekStart())
     val weekStart: StateFlow<Long> = _weekStart.asStateFlow()
 
-    val plan: StateFlow<Map<Long, WorkoutWithBlocks>> = _weekStart
+    /** Plusieurs séances possibles par jour (matin/soir, sports différents). */
+    val plan: StateFlow<Map<Long, List<WorkoutWithBlocks>>> = _weekStart
         .flatMapLatest { start -> repo.observePlanBetween(start, start + 6) }
         .map { entries ->
-            entries.mapNotNull { entry ->
-                entry.workout?.let { workout -> entry.entry.epochDay to workout }
-            }.toMap()
+            entries
+                .filter { it.workout != null }
+                .groupBy({ it.entry.epochDay }, { it.workout!! })
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val workouts: StateFlow<List<WorkoutWithBlocks>> = repo.observeWorkouts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _generating = MutableStateFlow(false)
+    val generating: StateFlow<Boolean> = _generating.asStateFlow()
+
     fun previousWeek() {
-        _weekStart.value -= 7
+        _weekStart.value = _weekStart.value - 7
     }
 
     fun nextWeek() {
-        _weekStart.value += 7
+        _weekStart.value = _weekStart.value + 7
     }
 
     fun assign(epochDay: Long, workoutId: Long) {
         viewModelScope.launch { repo.assignToDay(epochDay, workoutId) }
     }
 
-    fun remove(epochDay: Long) {
+    fun removeEntry(epochDay: Long, workoutId: Long) {
+        viewModelScope.launch { repo.removeEntry(epochDay, workoutId) }
+    }
+
+    fun removeDay(epochDay: Long) {
         viewModelScope.launch { repo.removeFromDay(epochDay) }
+    }
+
+    /**
+     * Génère la semaine type : 2 × 15 km par jour du lundi au vendredi
+     * (dont 2 jours d'intensité), sortie longue ou home trainer le samedi,
+     * repos le dimanche. Les jours déjà remplis ne sont pas modifiés.
+     */
+    fun generateWeek(weekStartEpochDay: Long, mode: WeeklyPlanner.WeekendMode) {
+        viewModelScope.launch {
+            _generating.value = true
+            val filledDays = plan.value.keys
+            WeeklyPlanner.generate(weekStartEpochDay, mode).forEach { session ->
+                // Ne remplit que les jours encore vides, pour ne pas écraser le planning existant.
+                if (session.epochDay !in filledDays) {
+                    val workoutId = repo.createFromTemplate(session.template)
+                    repo.assignToDay(session.epochDay, workoutId)
+                }
+            }
+            _generating.value = false
+        }
     }
 }
