@@ -23,12 +23,61 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      # Keystore stable (mis en cache entre les runs) : les APK gardent la même
+      # signature, ce qui permet à la mise à jour intégrée de l'app d'installer
+      # les nouvelles versions sans désinstallation.
+      - name: Restore signing keystore
+        uses: actions/cache@v4
+        with:
+          path: keystore/velocoach.jks
+          key: velocoach-signing-key-v1
 
-      - name: Upload APK
+      - name: Generate signing keystore if missing
+        run: |
+          mkdir -p keystore
+          if [ ! -f keystore/velocoach.jks ]; then
+            keytool -genkeypair -v \
+              -keystore keystore/velocoach.jks \
+              -alias velocoach \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass velocoach123 -keypass velocoach123 \
+              -dname "CN=VeloCoach, O=VeloCoach"
+            echo "Nouveau keystore généré"
+          else
+            echo "Keystore restauré du cache"
+          fi
+
+      # versionCode = numéro de run (croissant) : l'app compare ce numéro
+      # avec le sien pour proposer la mise à jour.
+      - name: Build debug APK
+        run: >-
+          gradle assembleDebug --no-daemon
+          -PversionCodeOverride=${{ github.run_number }}
+          -PversionNameOverride=1.0.${{ github.run_number }}
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: velocoach-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 90
+
+      # Publication en release « latest » : c'est cette release que l'app
+      # consulte pour la mise à jour intégrée (tag build-<run_number>).
+      - name: Publish to "latest" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            app/build/outputs/apk/debug/app-debug.apk \
+            --title "VeloCoach 1.0.${{ github.run_number }}" \
+            --notes "Version automatique du $$(date -u +%d/%m/%Y à %H:%M UTC)" \
+            --latest
+          # Repartage du même APK sous le tag fixe "latest" pour un lien stable
+          gh release create "latest" \
+            app/build/outputs/apk/debug/app-debug.apk \
+            --title "Dernière version" \
+            --notes "Version automatique build-${{ github.run_number }}" \
+            --clobber || \
+          gh release upload "latest" \
+            app/build/outputs/apk/debug/app-debug.apk --clobber

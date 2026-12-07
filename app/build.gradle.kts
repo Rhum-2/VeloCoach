@@ -12,8 +12,24 @@ android {
         applicationId = "com.velocoach.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // En CI : -PversionCodeOverride=<run_number> -PversionNameOverride=1.0.<run_number>
+        versionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull() ?: 1
+        versionName = project.findProperty("versionNameOverride")?.toString() ?: "0.1.0"
+    }
+
+    // Signature stable pour les mises à jour intégrées : si le keystore CI est
+    // présent (généré et mis en cache par GitHub Actions), on signe aussi les
+    // builds debug avec, pour que les mises à jour s'installent sans désinstallation.
+    val ciKeystore = rootProject.file("keystore/velocoach.jks")
+    if (ciKeystore.exists()) {
+        signingConfigs {
+            create("ci") {
+                storeFile = ciKeystore
+                storePassword = "velocoach123"
+                keyAlias = "velocoach"
+                keyPassword = "velocoach123"
+            }
+        }
     }
 
     buildTypes {
@@ -23,6 +39,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            if (ciKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
         }
     }
 
@@ -37,6 +58,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {

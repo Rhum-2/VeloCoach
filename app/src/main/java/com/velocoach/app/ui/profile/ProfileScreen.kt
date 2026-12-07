@@ -4,17 +4,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,10 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.velocoach.app.util.AppUpdater
+import com.velocoach.app.util.UpdateState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,6 +40,8 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel()
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var ftpText by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
 
@@ -112,6 +121,79 @@ fun ProfileScreen(
                                 }
                             )
                         }
+                    }
+                }
+            }
+
+
+            // ————— Mise à jour de l'application —————
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Application", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Version ${AppUpdater.currentVersionName()} " +
+                            "(build ${AppUpdater.currentVersionCode()}). L'app vérifie " +
+                            "automatiquement les nouvelles versions sur GitHub.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when (val state = updateState) {
+                        is UpdateState.Checking, is UpdateState.Downloading -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.height(18.dp).width(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    if (state is UpdateState.Downloading) "Téléchargement…" else "Recherche de mise à jour…",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                        is UpdateState.Available -> {
+                            Text(
+                                "Nouvelle version disponible : ${state.info.tag}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Button(
+                                onClick = { viewModel.downloadUpdate(state.info) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Télécharger et installer")
+                            }
+                        }
+                        is UpdateState.ReadyToInstall -> {
+                            Text(
+                                "APK ${state.info.tag} téléchargé — touche « Installer » pour " +
+                                    "terminer la mise à jour.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Button(
+                                onClick = { viewModel.installUpdate(context, state.file) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Installer")
+                            }
+                        }
+                        is UpdateState.UpToDate -> {
+                            Text(
+                                "Tu es à jour ✓",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        is UpdateState.Error -> {
+                            Text(
+                                "Erreur : ${state.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        else -> {}
+                    }
+                    TextButton(onClick = viewModel::checkForUpdates) {
+                        Text("Rechercher une mise à jour")
                     }
                 }
             }
