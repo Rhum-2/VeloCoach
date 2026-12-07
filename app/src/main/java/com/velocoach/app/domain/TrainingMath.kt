@@ -115,6 +115,13 @@ enum class Shape { BEGINNER, VERY_FRESH, FRESH, LOADED, FATIGUED }
 /** Petits formateurs réutilisables pour l'écran Forme. */
 object ActivityFormat {
 
+    /** Jour (epochDay) d'une activité, dans le fuseau local. */
+    fun epochDay(startTimeMillis: Long): Long =
+        java.time.Instant.ofEpochMilli(startTimeMillis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .toEpochDay()
+
     fun hours(seconds: Long): String {
         val h = seconds / 3600
         val m = (seconds % 3600) / 60

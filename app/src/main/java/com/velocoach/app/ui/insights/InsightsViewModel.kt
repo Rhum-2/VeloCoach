@@ -20,8 +20,6 @@ import com.velocoach.app.strava.StravaPrefs
 import com.velocoach.app.util.GpxImporter
 import com.velocoach.app.util.PointsJson
 import com.velocoach.app.util.PolylineDecoder
-import java.time.Instant
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,8 +47,8 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
 
     /** Statut d'entraînement recalculé à chaque changement d'activités. */
     val status: StateFlow<TrainingStatus> = activities.map { acts ->
-        val daily = acts.groupBy { Instant.ofEpochMilli(it.startTime).toLocalDate().toEpochDay() }
-            .mapValues { (_, dayActivities) -> dayActivities.sumOf { it.tss } }
+        val daily = acts.groupBy { ActivityFormat.epochDay(it.startTime) }
+            .mapValues { (_, dayActivities) -> dayActivities.sumOf { activity -> activity.tss } }
         TrainingMath.computeStatus(daily)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainingMath.computeStatus(emptyMap()))
 
