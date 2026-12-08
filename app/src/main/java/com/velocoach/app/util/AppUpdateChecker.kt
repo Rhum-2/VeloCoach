@@ -27,7 +27,7 @@ object AppUpdateChecker {
         data object Checking : State
         data object UpToDate : State
         data class Available(val info: AppUpdater.UpdateInfo) : State
-        data object Downloading : State
+        data class Downloading(val info: AppUpdater.UpdateInfo) : State
         data class ReadyToInstall(val info: AppUpdater.UpdateInfo, val file: File) : State
         data class Error(val message: String) : State
     }
@@ -65,7 +65,7 @@ object AppUpdateChecker {
     fun download(context: Context, info: AppUpdater.UpdateInfo) {
         if (_state.value is State.Downloading) return
         val appContext = context.applicationContext
-        _state.value = State.Downloading
+        _state.value = State.Downloading(info)
         scope.launch {
             _state.value = try {
                 val file = withContext(Dispatchers.IO) {
