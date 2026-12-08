@@ -182,6 +182,7 @@ fun WorkoutEditorScreen(
                 BlockCard(
                     block = block,
                     sport = state.sport,
+                    maxHeartRate = maxHeartRate,
                     onEdit = { editingIndex = index },
                     onRemove = { viewModel.removeBlock(index) }
                 )
@@ -213,6 +214,7 @@ fun WorkoutEditorScreen(
 private fun BlockCard(
     block: WorkoutBlockEntity,
     sport: String,
+    maxHeartRate: Int,
     onEdit: () -> Unit,
     onRemove: () -> Unit
 ) {
