@@ -55,6 +55,9 @@ fun PlanScreen(
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val generating by viewModel.generating.collectAsStateWithLifecycle()
+    val trainingStatus by viewModel.trainingStatus.collectAsStateWithLifecycle()
+    // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
+    val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
     var catalogDay by remember { mutableStateOf<Long?>(null) }
     var showGenerateDialog by remember { mutableStateOf(false) }
@@ -145,12 +148,24 @@ fun PlanScreen(
             onDismissRequest = { showGenerateDialog = false },
             title = { Text("Générer la semaine") },
             text = {
-                Text(
-                    "Lundi → vendredi : 2 séances de 15 km par jour, dont 2 jours " +
-                        "d'intensité (mardi et jeudi). Choisis la séance du samedi ; " +
-                        "le dimanche reste libre (repos, muscu ou course).\n\n" +
-                        "Les jours déjà remplis ne sont pas modifiés."
-                )
+                Column {
+                    Text(
+                        weekType.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(weekType.coachNote, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Forme actuelle : " + trainingStatus.formLabel() +
+                            " (" + trainingStatus.formValue() + ")\n\n" +
+                            "Lundi → vendredi : 2 séances de 15 km par jour, intensité " +
+                            "modulée par le coach. Choisis la séance du samedi ; le " +
+                            "dimanche reste libre (repos, muscu ou course).\n\n" +
+                            "Les jours déjà remplis ne sont pas modifiés."
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {

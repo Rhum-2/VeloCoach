@@ -90,13 +90,15 @@ object FitWorkoutEncoder {
             Triple(4, 1, BASE_ENUM),       // sport
             Triple(5, 4, BASE_UINT32),     // capabilities
             Triple(6, 2, BASE_UINT16),     // num_valid_steps
-            Triple(8, workoutNameSize, BASE_STRING)
+            Triple(8, workoutNameSize, BASE_STRING),
+            Triple(11, 1, BASE_ENUM)       // sub_sport
         ))
         data.writeU8(1) // data Workout, local 1
         data.writeU8(fitSport(sport))
         data.writeU32(0)                       // capabilities
         data.writeU16(steps.size)
         data.writeString(workoutName, workoutNameSize)
+        data.writeU8(fitSubSport(sport))
 
         data.writeU8(0x40 or 2) // définition WorkoutStep, local 2
         val nameSize = steps.maxOf { it.name.toByteArray(Charsets.UTF_8).size }.coerceIn(1, 120)
@@ -229,9 +231,19 @@ object FitWorkoutEncoder {
         else TARGET_OPEN
 
     private fun fitSport(sport: String): Int = when (sport) {
-        Sports.RUN -> 1     // running
-        Sports.STRENGTH -> 0 // générique (le nom de l'exercice reste sur le step)
-        else -> 2           // cycling
+        Sports.RUN -> 1      // running
+        Sports.STRENGTH -> 10 // training — c'est ainsi que Garmin catégorise la muscu
+        else -> 2            // cycling
+    }
+
+    /**
+     * Sous-sport du message Workout (profil FIT officiel) :
+     * 20 = strength_training pour la muscu ; 255 (invalid) = non défini pour
+     * le vélo et la course, qui héritent du sport seul.
+     */
+    private fun fitSubSport(sport: String): Int = when (sport) {
+        Sports.STRENGTH -> 20 // strength_training
+        else -> 255           // invalid
     }
 
     // ——————————————————————— Écriture binaire ———————————————————————
