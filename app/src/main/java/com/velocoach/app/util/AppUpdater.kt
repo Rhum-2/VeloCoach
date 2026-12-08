@@ -40,10 +40,13 @@ object AppUpdater {
 
     /**
      * Interroge GitHub (releases/latest). Renvoie l'info si une version plus
-     * récente que l'installée existe, sinon null (à jour ou indisponible).
+     * récente que l'installée existe, sinon null (à jour).
+     * Lève une exception si GitHub est injoignable (l'appelant l'affiche
+     * comme erreur au lieu de prétendre faussement que l'app est à jour).
      */
     fun fetchLatest(): UpdateInfo? {
-        val body = httpGet(API_LATEST) ?: return null
+        val body = httpGet(API_LATEST)
+            ?: throw RuntimeException("GitHub injoignable — vérifie ta connexion")
         val release = JSONObject(body)
         val tag = release.optString("tag_name")
         val versionCode = parseVersionCode(tag) ?: return null

@@ -4,20 +4,38 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -35,11 +53,15 @@ import com.velocoach.app.ui.navigation.Routes
 import com.velocoach.app.ui.plan.PlanScreen
 import com.velocoach.app.ui.profile.ProfileScreen
 import com.velocoach.app.ui.theme.VeloCoachTheme
+import com.velocoach.app.util.AppUpdateChecker
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Vérifie une nouvelle version dès le démarrage de l'app (une seule
+        // requête partagée avec l'écran Profil via AppUpdateChecker).
+        AppUpdateChecker.check()
         handleOAuthIntent(intent)
         setContent {
             VeloCoachTheme {
@@ -109,10 +131,14 @@ fun VeloCoachRoot() {
             }
         }
     ) { padding ->
+        Column(modifier = Modifier.padding(padding)) {
+        if (showBottomBar) {
+            UpdateBanner()
+        }
         NavHost(
             navController = navController,
             startDestination = Routes.PLAN,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.weight(1f)
         ) {
             composable(Routes.PLAN) {
                 PlanScreen(
@@ -160,6 +186,92 @@ fun VeloCoachRoot() {
                 )
             }
         }
+        }
+    }
+}
+
+/**
+ * Bannière de mise à jour, affichée sous les écrans principaux quand une
+ * version plus récente est disponible sur GitHub. Vérification lancée au
+ * démarrage de l'app ; l'état est partagé avec l'écran Profil.
+ */
+@Composable
+private fun UpdateBanner() {
+    val state by AppUpdateChecker.state.collectAsState()
+    val dismissed by AppUpdateChecker.bannerDismissed.collectAsState()
+    val context = LocalContext.current
+
+    when (val st = state) {
+        is AppUpdateChecker.State.Available -> if (!dismissed) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Nouvelle version ${st.info.tag} disponible",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            "Touche « Mettre à jour » pour l'installer",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { AppUpdateChecker.download(context, st.info) }) {
+                        Text("Mettre à jour")
+                    }
+                    IconButton(onClick = AppUpdateChecker::dismissBanner) {
+                        Icon(Icons.Filled.Close, contentDescription = "Masquer")
+                    }
+                }
+            }
+        }
+        is AppUpdateChecker.State.Downloading -> {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(18.dp).width(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Téléchargement de la mise à jour…", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        is AppUpdateChecker.State.ReadyToInstall -> {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "APK ${st.info.tag} prêt à installer",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { AppUpdateChecker.install(context, st.file) }) {
+                        Text("Installer")
+                    }
+                }
+            }
+        }
+        else -> {}
     }
 }
 

@@ -2,20 +2,17 @@ package com.velocoach.app.ui.profile
 
 import android.app.Application
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.AthleteProfileEntity
+import com.velocoach.app.util.AppUpdateChecker
 import com.velocoach.app.util.AppUpdater
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** État de la recherche / installation de mise à jour. */
@@ -49,11 +46,25 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
-    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+    /**
+     * État de mise à jour partagé avec le reste de l'app (bannière au
+     * démarrage, vérification au lancement de l'écran Profil...).
+     */
+    val updateState: StateFlow<UpdateState> = AppUpdateChecker.state.map { st ->
+        when (st) {
+            is AppUpdateChecker.State.Idle -> UpdateState.Idle
+            is AppUpdateChecker.State.Checking -> UpdateState.Checking
+            is AppUpdateChecker.State.UpToDate -> UpdateState.UpToDate
+            is AppUpdateChecker.State.Available -> UpdateState.Available(st.info)
+            is AppUpdateChecker.State.Downloading -> UpdateState.Downloading(st.info)
+            is AppUpdateChecker.State.ReadyToInstall -> UpdateState.ReadyToInstall(st.info, st.file)
+            is AppUpdateChecker.State.Error -> UpdateState.Error(st.message)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UpdateState.Idle)
 
     init {
-        // Vérification silencieuse au démarrage de l'écran Profil.
+        // La vérification est partagée : si elle a déjà tourné au démarrage,
+        // on ne refait pas une requête inutile.
         checkForUpdates()
     }
 
@@ -71,51 +82,20 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     /** Recherche une version plus récente sur GitHub. */
     fun checkForUpdates() {
-        if (_updateState.value is UpdateState.Checking ||
-            _updateState.value is UpdateState.Downloading
-        ) return
-        _updateState.value = UpdateState.Checking
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    AppUpdater.fetchLatest()
-                } catch (e: Exception) {
-                    Log.w("AppUpdate", "Vérification impossible", e)
-                    null
-                }
-            }
-            _updateState.value = if (result != null) {
-                UpdateState.Available(result)
-            } else if (_updateState.value is UpdateState.Checking) {
-                UpdateState.UpToDate
-            } else {
-                _updateState.value
-            }
-        }
+        AppUpdateChecker.check()
     }
 
     /** Télécharge l'APK de la mise à jour, puis propose l'installation. */
     fun downloadUpdate(info: AppUpdater.UpdateInfo) {
-        _updateState.value = UpdateState.Downloading(info)
-        viewModelScope.launch {
-            try {
-                val file = withContext(Dispatchers.IO) {
-                    AppUpdater.downloadApk(getApplication(), info)
-                }
-                _updateState.value = UpdateState.ReadyToInstall(info, file)
-            } catch (e: Exception) {
-                Log.w("AppUpdate", "Téléchargement impossible", e)
-                _updateState.value = UpdateState.Error(e.message ?: "Erreur inconnue")
-            }
-        }
+        AppUpdateChecker.download(getApplication(), info)
     }
 
     /** Ouvre l'installateur Android. */
     fun installUpdate(context: Context, file: File) {
-        AppUpdater.install(context, file)
+        AppUpdateChecker.install(context, file)
     }
 
     fun dismissUpdate() {
-        _updateState.value = UpdateState.Idle
+        AppUpdateChecker.reset()
     }
 }
