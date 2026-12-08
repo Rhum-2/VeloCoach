@@ -44,6 +44,10 @@ data class WorkoutBlockEntity(
     val durationSeconds: Int,
     val powerLow: Int,
     val powerHigh: Int,
+    // Cible cardio en % de la FC max (quand l'utilisateur n'a pas de capteur
+    // de puissance). Si hrLow/hrHigh > 0, elles remplacent la puissance.
+    val hrLow: Int = 0,
+    val hrHigh: Int = 0,
     val repetitions: Int = 1,
     val recoverySeconds: Int = 0,
     // Nom de l'exercice (musculation) ou du bloc, façon Strava : "Squats",
@@ -86,7 +90,10 @@ data class PlanEntryWithWorkout(
 data class AthleteProfileEntity(
     @PrimaryKey val id: Long = 1,
     val ftpWatts: Int = 0,
-    val goal: String = "FITNESS"
+    val goal: String = "FITNESS",
+    // Fréquence cardiaque maximale (bpm) : sert à convertir les cibles en
+    // % FC max en bpm concrets (affichage + export .fit).
+    val maxHeartRate: Int = 0
 )
 
 /**

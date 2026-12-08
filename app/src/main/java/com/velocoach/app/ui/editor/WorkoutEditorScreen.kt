@@ -68,6 +68,7 @@ fun WorkoutEditorScreen(
     }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val maxHeartRate by viewModel.maxHeartRate.collectAsStateWithLifecycle()
     var editingIndex by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
@@ -135,6 +136,8 @@ fun WorkoutEditorScreen(
                                             b.recoverySeconds * (b.repetitions - 1).coerceAtLeast(0)
                                     }
                                 )
+                            } else if (state.blocks.all { it.powerLow <= 0 && it.powerHigh <= 0 && (it.hrLow > 0 || it.hrHigh > 0) }) {
+                                "Intensité : cible cardio"
                             } else {
                                 "Intensité : ${WorkoutMath.averagePowerPercent(state.blocks)} " +
                                     Sports.intensityLabel(state.sport)
@@ -194,6 +197,7 @@ fun WorkoutEditorScreen(
             BlockEditDialog(
                 block = block,
                 sport = state.sport,
+                maxHeartRate = maxHeartRate,
                 onDismiss = { editingIndex = null },
                 onConfirm = { updated ->
                     viewModel.updateBlock(index, updated)
@@ -226,7 +230,7 @@ private fun BlockCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(blockTitle(block, sport), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = Sports.blockSummary(block, sport, ftp = 0),
+                    text = Sports.blockSummary(block, sport, ftp = 0, maxHeartRate),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -245,6 +249,7 @@ private fun BlockCard(
 private fun BlockEditDialog(
     block: WorkoutBlockEntity,
     sport: String,
+    maxHeartRate: Int,
     onDismiss: () -> Unit,
     onConfirm: (WorkoutBlockEntity) -> Unit
 ) {
@@ -255,6 +260,14 @@ private fun BlockEditDialog(
     var durationSeconds by remember { mutableStateOf(block.durationSeconds.toString()) }
     var powerLow by remember { mutableStateOf(block.powerLow.toString()) }
     var powerHigh by remember { mutableStateOf(block.powerHigh.toString()) }
+    // Mode de cible : puissance (% FTP / % allure) ou cardio (% FC max).
+    var useHr by remember {
+        mutableStateOf(
+            block.powerLow <= 0 && block.powerHigh <= 0 && (block.hrLow > 0 || block.hrHigh > 0)
+        )
+    }
+    var hrLow by remember { mutableStateOf(block.hrLow.toString()) }
+    var hrHigh by remember { mutableStateOf(block.hrHigh.toString()) }
     var repetitions by remember { mutableStateOf(block.repetitions.toString()) }
     var recovery by remember { mutableStateOf(block.recoverySeconds.toString()) }
 
@@ -293,14 +306,46 @@ private fun BlockEditDialog(
                     }
                 }
                 if (!isStrength) {
-                    val unit = if (sport == "RUN") "% allure" else "% FTP"
-                    NumberField("Intensité min ($unit)", powerLow) { powerLow = it }
-                    NumberField("Intensité max ($unit)", powerHigh) { powerHigh = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !useHr,
+                            onClick = { useHr = false },
+                            label = { Text(if (sport == "RUN") "% allure" else "% FTP") }
+                        )
+                        FilterChip(
+                            selected = useHr,
+                            onClick = { useHr = true },
+                            label = { Text("Cardio (% FC max)") }
+                        )
+                    }
+                    if (useHr) {
+                        val hint = if (maxHeartRate > 0) {
+                            "FC max ${maxHeartRate} bpm"
+                        } else {
+                            "Règle ta FC max dans le Profil pour voir les bpm"
+                        }
+                        Text(hint, style = MaterialTheme.typography.bodySmall)
+                        NumberField("Cardio min (% FC max)", hrLow) { hrLow = it }
+                        NumberField("Cardio max (% FC max)", hrHigh) { hrHigh = it }
+                    } else {
+                        val unit = if (sport == "RUN") "% allure" else "% FTP"
+                        NumberField("Intensité min ($unit)", powerLow) { powerLow = it }
+                        NumberField("Intensité max ($unit)", powerHigh) { powerHigh = it }
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
+                // Selon le mode : la cible active est renseignée, l'autre est effacée.
+                val newPowerLow = if (useHr || isStrength) 0 else
+                    (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400)
+                val newPowerHigh = if (useHr || isStrength) 0 else
+                    (powerHigh.toIntOrNull() ?: block.powerHigh).coerceIn(0, 400)
+                val newHrLow = if (!useHr || isStrength) 0 else
+                    (hrLow.toIntOrNull() ?: block.hrLow).coerceIn(0, 100)
+                val newHrHigh = if (!useHr || isStrength) 0 else
+                    (hrHigh.toIntOrNull() ?: block.hrHigh).coerceIn(0, 100)
                 val newBlock = when {
                     isInterval -> block.copy(
                         label = label.trim(),
@@ -308,8 +353,10 @@ private fun BlockEditDialog(
                             .coerceAtLeast(1),
                         repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
                         recoverySeconds = (recovery.toIntOrNull() ?: block.recoverySeconds).coerceAtLeast(0),
-                        powerLow = (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400),
-                        powerHigh = (powerHigh.toIntOrNull() ?: block.powerHigh).coerceIn(0, 400)
+                        powerLow = newPowerLow,
+                        powerHigh = newPowerHigh,
+                        hrLow = newHrLow,
+                        hrHigh = newHrHigh
                     )
                     isStrength -> block.copy(
                         label = label.trim(),
@@ -318,14 +365,18 @@ private fun BlockEditDialog(
                         repetitions = (repetitions.toIntOrNull() ?: block.repetitions).coerceAtLeast(1),
                         recoverySeconds = (recovery.toIntOrNull() ?: block.recoverySeconds).coerceAtLeast(0),
                         powerLow = 0,
-                        powerHigh = 0
+                        powerHigh = 0,
+                        hrLow = 0,
+                        hrHigh = 0
                     )
                     else -> block.copy(
                         label = label.trim(),
                         durationSeconds = ((durationMinutes.toIntOrNull() ?: (block.durationSeconds / 60)) * 60)
                             .coerceAtLeast(60),
-                        powerLow = (powerLow.toIntOrNull() ?: block.powerLow).coerceIn(0, 400),
-                        powerHigh = (powerHigh.toIntOrNull() ?: block.powerHigh).coerceIn(0, 400)
+                        powerLow = newPowerLow,
+                        powerHigh = newPowerHigh,
+                        hrLow = newHrLow,
+                        hrHigh = newHrHigh
                     )
                 }
                 onConfirm(newBlock)

@@ -66,6 +66,7 @@ fun WorkoutDetailScreen(
 ) {
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val ftp by viewModel.ftp.collectAsStateWithLifecycle()
+    val maxHeartRate by viewModel.maxHeartRate.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -150,6 +151,8 @@ fun WorkoutDetailScreen(
                                             b.recoverySeconds * (b.repetitions - 1).coerceAtLeast(0)
                                     }
                                 )
+                            } else if (current.blocks.all { it.powerLow <= 0 && it.powerHigh <= 0 && (it.hrLow > 0 || it.hrHigh > 0) }) {
+                                "Intensité : cible cardio"
                             } else {
                                 "${WorkoutMath.averagePowerPercent(current.blocks)} " +
                                     Sports.intensityLabel(current.workout.sport)
@@ -165,7 +168,7 @@ fun WorkoutDetailScreen(
                 }
                 item {
                     Button(
-                        onClick = { FitExporter.share(context, current) },
+                        onClick = { FitExporter.share(context, current, maxHeartRate) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Exporter vers Garmin (.fit)")
@@ -189,7 +192,9 @@ fun WorkoutDetailScreen(
                             Column {
                                 Text(blockTitle(block, current.workout.sport), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = Sports.blockSummary(block, current.workout.sport, ftp),
+                                    text = Sports.blockSummary(
+                                        block, current.workout.sport, ftp, maxHeartRate
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -46,6 +46,11 @@ class WorkoutRepository(
             sport = template.sport
         )
         val blocks = template.blocks.mapIndexed { index, block ->
+            // Cible cardio en % FC max : équivalent des zones de puissance,
+            // pour rouler/courir sans capteur de puissance.
+            val (hrLow, hrHigh) = com.velocoach.app.domain.Sports.hrFromPercent(
+                template.sport, block.powerLow, block.powerHigh
+            )
             WorkoutBlockEntity(
                 workoutId = 0,
                 orderIndex = index,
@@ -53,6 +58,8 @@ class WorkoutRepository(
                 durationSeconds = block.durationSeconds,
                 powerLow = block.powerLow,
                 powerHigh = block.powerHigh,
+                hrLow = hrLow,
+                hrHigh = hrHigh,
                 repetitions = block.repetitions,
                 recoverySeconds = block.recoverySeconds,
                 label = block.label
@@ -79,6 +86,13 @@ class WorkoutRepository(
         val current = athleteProfileDao.get()
         athleteProfileDao.upsert(
             (current ?: AthleteProfileEntity()).copy(goal = goal)
+        )
+    }
+
+    suspend fun saveMaxHeartRate(bpm: Int) {
+        val current = athleteProfileDao.get()
+        athleteProfileDao.upsert(
+            (current ?: AthleteProfileEntity()).copy(maxHeartRate = bpm)
         )
     }
 

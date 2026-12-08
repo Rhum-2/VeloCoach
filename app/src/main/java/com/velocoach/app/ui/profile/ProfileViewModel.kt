@@ -61,6 +61,10 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repo.saveFtp(watts) }
     }
 
+    fun setMaxHeartRate(bpm: Int) {
+        viewModelScope.launch { repo.saveMaxHeartRate(bpm) }
+    }
+
     fun setGoal(goal: String) {
         viewModelScope.launch { repo.saveGoal(goal) }
     }

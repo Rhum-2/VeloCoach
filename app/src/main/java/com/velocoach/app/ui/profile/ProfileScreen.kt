@@ -42,10 +42,14 @@ fun ProfileScreen(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var ftpText by remember { mutableStateOf("") }
+    var hrText by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
 
     LaunchedEffect(profile?.ftpWatts) {
         profile?.let { ftpText = if (it.ftpWatts > 0) it.ftpWatts.toString() else "" }
+    }
+    LaunchedEffect(profile?.maxHeartRate) {
+        profile?.let { hrText = if (it.maxHeartRate > 0) it.maxHeartRate.toString() else "" }
     }
 
     Scaffold(
@@ -94,6 +98,50 @@ fun ProfileScreen(
                     if (saved) {
                         Text(
                             "FTP enregistrée ✓",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("FC max — fréquence cardiaque maximale", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Ta fréquence cardiaque maximale en bpm (test terrain ou 220 − âge). " +
+                            "Elle sert aux cibles cardio de tes séances quand tu n'as pas " +
+                            "de capteur de puissance, et à l'export .fit vers Garmin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = hrText,
+                        onValueChange = {
+                            hrText = it.filter { char -> char.isDigit() }.take(3)
+                            saved = false
+                        },
+                        label = { Text("FC max (bpm)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            hrText.toIntOrNull()?.let { bpm ->
+                                viewModel.setMaxHeartRate(bpm)
+                                saved = true
+                            }
+                        },
+                        enabled = hrText.toIntOrNull() != null
+                    ) {
+                        Text("Enregistrer")
+                    }
+                    if (saved) {
+                        Text(
+                            "Enregistré ✓",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -197,6 +245,21 @@ fun ProfileScreen(
                 }
             }
 
+            val currentHr = profile?.maxHeartRate ?: 0
+            if (currentHr > 0) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Zones cardio (% FC max)", style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HrZoneRow("Récupération", "50–60 %", currentHr * 50 / 100, currentHr * 60 / 100)
+                        HrZoneRow("Endurance", "60–72 %", currentHr * 60 / 100, currentHr * 72 / 100)
+                        HrZoneRow("Tempo", "73–82 %", currentHr * 73 / 100, currentHr * 82 / 100)
+                        HrZoneRow("Seuil", "83–90 %", currentHr * 83 / 100, currentHr * 90 / 100)
+                        HrZoneRow("VO2max", "91–97 %", currentHr * 91 / 100, currentHr * 97 / 100)
+                    }
+                }
+            }
+
             val currentFtp = profile?.ftpWatts ?: 0
             if (currentFtp > 0) {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -213,6 +276,23 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HrZoneRow(name: String, percent: String, lowBpm: Int, highBpm: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(name, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "$percent · $lowBpm–$highBpm bpm",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

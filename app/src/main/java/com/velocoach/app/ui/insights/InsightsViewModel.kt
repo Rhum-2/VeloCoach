@@ -214,6 +214,10 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
                 description = suggestion.description
             )
             val blocks = suggestion.blocks.mapIndexed { index, block ->
+                // Cible cardio équivalente (% FC max) pour rouler sans capteur de puissance.
+                val (hrLow, hrHigh) = com.velocoach.app.domain.Sports.hrFromPercent(
+                    com.velocoach.app.domain.Sports.RIDE, block.powerLow, block.powerHigh
+                )
                 WorkoutBlockEntity(
                     workoutId = 0,
                     orderIndex = index,
@@ -221,6 +225,8 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
                     durationSeconds = block.durationSeconds,
                     powerLow = block.powerLow,
                     powerHigh = block.powerHigh,
+                    hrLow = hrLow,
+                    hrHigh = hrHigh,
                     repetitions = block.repetitions,
                     recoverySeconds = block.recoverySeconds,
                     label = block.label

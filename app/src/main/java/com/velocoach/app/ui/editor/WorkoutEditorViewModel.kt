@@ -7,8 +7,11 @@ import com.velocoach.app.data.BlockType
 import com.velocoach.app.data.WorkoutBlockEntity
 import com.velocoach.app.data.WorkoutEntity
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class EditorState(
@@ -26,6 +29,11 @@ class WorkoutEditorViewModel(
 
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
+
+    /** FC max (bpm) : affiche les cibles cardio en bpm concrets. */
+    val maxHeartRate: StateFlow<Int> = app.repository.observeProfile()
+        .map { it?.maxHeartRate ?: 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     init {
         if (workoutId > 0) {

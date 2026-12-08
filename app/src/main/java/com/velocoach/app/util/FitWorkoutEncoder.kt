@@ -41,6 +41,7 @@ object FitWorkoutEncoder {
 
     private const val DURATION_TIME = 0
     private const val TARGET_OPEN = 2
+    private const val TARGET_HEART_RATE = 1
     private const val TARGET_POWER = 4
 
     private const val INTENSITY_ACTIVE = 0
@@ -62,9 +63,16 @@ object FitWorkoutEncoder {
      * Construit le fichier .fit complet pour une séance.
      *
      * @param sport un des Sports.* (RIDE / RUN / STRENGTH)
+     * @param maxHeartRate FC max du profil (bpm) : convertit les cibles cardio
+     *   (% FC max) en bpm concrets pour Garmin. 0 = pas de cible cardio.
      */
-    fun encode(workoutName: String, sport: String, blocks: List<WorkoutBlockEntity>): ByteArray {
-        val steps = buildSteps(sport, blocks)
+    fun encode(
+        workoutName: String,
+        sport: String,
+        blocks: List<WorkoutBlockEntity>,
+        maxHeartRate: Int = 0
+    ): ByteArray {
+        val steps = buildSteps(sport, blocks, maxHeartRate)
         val out = ByteWriter()
 
         // —— En-tête (14 octets) ——
@@ -141,19 +149,24 @@ object FitWorkoutEncoder {
 
     // ——————————————————————— Steps ———————————————————————
 
-    private fun buildSteps(sport: String, blocks: List<WorkoutBlockEntity>): List<FitStep> {
+    private fun buildSteps(
+        sport: String,
+        blocks: List<WorkoutBlockEntity>,
+        maxHeartRate: Int
+    ): List<FitStep> {
         val steps = mutableListOf<FitStep>()
         blocks.sortedBy { it.orderIndex }.forEach { block ->
             when (block.type) {
                 BlockType.INTERVAL -> {
                     val reps = block.repetitions.coerceAtLeast(1)
                     repeat(reps) { i ->
+                        val (targetType, targetLow, targetHigh) = stepTarget(sport, block, maxHeartRate)
                         steps += FitStep(
                             name = "Effort",
                             durationSeconds = block.durationSeconds,
-                            targetType = fitTarget(sport, block),
-                            targetLow = if (sport == Sports.RIDE) block.powerLow else 0,
-                            targetHigh = if (sport == Sports.RIDE) block.powerHigh else 0,
+                            targetType = targetType,
+                            targetLow = targetLow,
+                            targetHigh = targetHigh,
                             intensity = INTENSITY_ACTIVE
                         )
                         if (i < reps - 1 && block.recoverySeconds > 0) {
@@ -168,22 +181,28 @@ object FitWorkoutEncoder {
                         }
                     }
                 }
-                BlockType.WARMUP -> steps += FitStep(
-                    name = "Échauffement",
-                    durationSeconds = block.durationSeconds,
-                    targetType = fitTarget(sport, block),
-                    targetLow = if (sport == Sports.RIDE) block.powerLow else 0,
-                    targetHigh = if (sport == Sports.RIDE) block.powerHigh else 0,
-                    intensity = INTENSITY_WARMUP
-                )
-                BlockType.COOLDOWN -> steps += FitStep(
-                    name = "Retour au calme",
-                    durationSeconds = block.durationSeconds,
-                    targetType = fitTarget(sport, block),
-                    targetLow = if (sport == Sports.RIDE) block.powerLow else 0,
-                    targetHigh = if (sport == Sports.RIDE) block.powerHigh else 0,
-                    intensity = INTENSITY_COOLDOWN
-                )
+                BlockType.WARMUP -> {
+                    val (targetType, targetLow, targetHigh) = stepTarget(sport, block, maxHeartRate)
+                    steps += FitStep(
+                        name = "Échauffement",
+                        durationSeconds = block.durationSeconds,
+                        targetType = targetType,
+                        targetLow = targetLow,
+                        targetHigh = targetHigh,
+                        intensity = INTENSITY_WARMUP
+                    )
+                }
+                BlockType.COOLDOWN -> {
+                    val (targetType, targetLow, targetHigh) = stepTarget(sport, block, maxHeartRate)
+                    steps += FitStep(
+                        name = "Retour au calme",
+                        durationSeconds = block.durationSeconds,
+                        targetType = targetType,
+                        targetLow = targetLow,
+                        targetHigh = targetHigh,
+                        intensity = INTENSITY_COOLDOWN
+                    )
+                }
                 BlockType.RECOVERY -> steps += FitStep(
                     name = "Récupération",
                     durationSeconds = block.durationSeconds,
@@ -208,12 +227,13 @@ object FitWorkoutEncoder {
                         )
                     } else {
                         val name = if (sport == Sports.RUN) "Endurance" else "Steady"
+                        val (targetType, targetLow, targetHigh) = stepTarget(sport, block, maxHeartRate)
                         steps += FitStep(
                             name = name,
                             durationSeconds = block.durationSeconds,
-                            targetType = fitTarget(sport, block),
-                            targetLow = if (sport == Sports.RIDE) block.powerLow else 0,
-                            targetHigh = if (sport == Sports.RIDE) block.powerHigh else 0,
+                            targetType = targetType,
+                            targetLow = targetLow,
+                            targetHigh = targetHigh,
                             intensity = INTENSITY_ACTIVE
                         )
                     }
@@ -225,10 +245,30 @@ object FitWorkoutEncoder {
         }
     }
 
-    /** Vélo : cible puissance en % FTP (valeurs 0..1000) ; sinon pas de cible. */
-    private fun fitTarget(sport: String, block: WorkoutBlockEntity): Int =
-        if (sport == Sports.RIDE && (block.powerLow > 0 || block.powerHigh > 0)) TARGET_POWER
-        else TARGET_OPEN
+    /**
+     * Cible du step, par priorité :
+     * 1. puissance (vélo, valeurs en % FTP : 0..1000),
+     * 2. cardio (bpm réels, calculés à partir de % FC max × FC max du profil),
+     * 3. pas de cible (ouvert).
+     * wkt_step_target : heart_rate = 1, open = 2, power = 4 (profil FIT officiel).
+     */
+    private fun stepTarget(
+        sport: String,
+        block: WorkoutBlockEntity,
+        maxHeartRate: Int
+    ): Triple<Int, Int, Int> {
+        if (sport == Sports.RIDE && (block.powerLow > 0 || block.powerHigh > 0)) {
+            return Triple(TARGET_POWER, block.powerLow, block.powerHigh)
+        }
+        if ((block.hrLow > 0 || block.hrHigh > 0) && maxHeartRate > 0) {
+            return Triple(
+                TARGET_HEART_RATE,
+                block.hrLow * maxHeartRate / 100,
+                block.hrHigh * maxHeartRate / 100
+            )
+        }
+        return Triple(TARGET_OPEN, 0, 0)
+    }
 
     private fun fitSport(sport: String): Int = when (sport) {
         Sports.RUN -> 1      // running

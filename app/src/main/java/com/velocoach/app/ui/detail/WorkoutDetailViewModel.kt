@@ -22,6 +22,11 @@ class WorkoutDetailViewModel(
         .map { it?.ftpWatts ?: 0 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /** FC max (bpm) : convertit les cibles cardio en bpm pour l'export .fit. */
+    val maxHeartRate: StateFlow<Int> = app.repository.observeProfile()
+        .map { it?.maxHeartRate ?: 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             val id = workout.value?.workout?.id

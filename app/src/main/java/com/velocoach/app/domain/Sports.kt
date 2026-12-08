@@ -25,18 +25,74 @@ object Sports {
     fun usesPower(sport: String): Boolean = sport == RIDE
 
     /**
+     * Cible cardio équivalente, en % de la FC max, pour une intensité donnée :
+     * - vélo : entrée en % FTP
+     * - course : entrée en % allure seuil
+     * Équivalences usuelles (Coggan / skill coach-entrainement) :
+     * endurance ≈ 60-75 % FTP ≈ 60-72 % FC max ; seuil ≈ 95-100 % FTP ≈ 82-90 % FC max.
+     */
+    fun hrFromPercent(sport: String, low: Int, high: Int): Pair<Int, Int> {
+        if (low <= 0 && high <= 0) return 0 to 0
+        return if (sport == RIDE) {
+            val l = hrFromPower(low)
+            val h = hrFromPower(high)
+            minOf(l, h) to maxOf(l, h)
+        } else {
+            val l = hrFromRunPercent(low)
+            val h = hrFromRunPercent(high)
+            minOf(l, h) to maxOf(l, h)
+        }
+    }
+
+    /** % FTP → % FC max (paliers des zones classiques). */
+    private fun hrFromPower(power: Int): Int = when {
+        power <= 0 -> 0
+        power <= 55 -> 52
+        power <= 65 -> 60
+        power <= 75 -> 68
+        power <= 88 -> 76
+        power <= 95 -> 82
+        power <= 105 -> 88
+        power <= 120 -> 93
+        else -> 96
+    }
+
+    /** % allure seuil (course) → % FC max. */
+    private fun hrFromRunPercent(pct: Int): Int = when {
+        pct <= 0 -> 0
+        pct <= 70 -> 65
+        pct <= 88 -> 74
+        pct <= 95 -> 83
+        pct <= 105 -> 89
+        else -> 94
+    }
+
+    /**
      * Résumé d'un bloc adapté au sport :
      * - vélo : "% FTP" (+ watts si FTP connue)
      * - course : "% allure seuil"
      * - muscu : séries × durée + récupération
      */
-    fun blockSummary(block: WorkoutBlockEntity, sport: String, ftp: Int): String {
+    fun blockSummary(
+        block: WorkoutBlockEntity,
+        sport: String,
+        ftp: Int,
+        maxHeartRate: Int = 0
+    ): String {
+        // Cible cardio affichée uniquement si elle a été choisie explicitement
+        // (pas de cible puissance / allure) — même priorité que l'export .fit.
+        val hr = if (block.powerLow <= 0 && block.powerHigh <= 0) {
+            formatHrRange(block, maxHeartRate)
+        } else {
+            null
+        }
         return when {
             sport == STRENGTH -> {
                 val sets = block.repetitions.coerceAtLeast(1)
                 val rec = if (block.recoverySeconds > 0) " · récup ${block.recoverySeconds} s" else ""
                 "$sets × ${block.durationSeconds} s$rec"
             }
+            hr != null -> hr
             sport == RUN -> {
                 val range = WorkoutMath.formatPowerRange(block.powerLow, block.powerHigh)
                 if (block.type == BlockType.INTERVAL) {
@@ -59,6 +115,28 @@ object Sports {
                         WorkoutMath.formatPowerRange(block.powerLow, block.powerHigh) + watts
                 }
             }
+        }
+    }
+
+    /**
+     * Cible cardio d'un bloc, formatée pour l'affichage :
+     * "120–140 bpm" si la FC max est connue, "60–70 % FC max" sinon.
+     * Renvoie null si le bloc n'a pas de cible cardio.
+     */
+    fun formatHrRange(block: WorkoutBlockEntity, maxHeartRate: Int): String? {
+        if (block.hrLow <= 0 && block.hrHigh <= 0) return null
+        val prefix = if (block.type == BlockType.INTERVAL) {
+            "${block.repetitions} × ${block.durationSeconds} s @ "
+        } else {
+            WorkoutMath.formatDuration(block.durationSeconds) + " @ "
+        }
+        val rec = if (block.type == BlockType.INTERVAL && block.recoverySeconds > 0) {
+            " · récup ${block.recoverySeconds} s"
+        } else ""
+        return if (maxHeartRate > 0) {
+            "$prefix${block.hrLow * maxHeartRate / 100}–${block.hrHigh * maxHeartRate / 100} bpm$rec"
+        } else {
+            "$prefix${block.hrLow}–${block.hrHigh} % FC max$rec"
         }
     }
 
