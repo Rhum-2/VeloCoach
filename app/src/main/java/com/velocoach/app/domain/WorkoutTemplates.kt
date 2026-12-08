@@ -97,7 +97,7 @@ object WorkoutTemplates {
                 "C'est la séance qui construit la base aérobie.\n\nConseils du " +
                 "coach : reste sous 75 % FTP (zone 2, pouvoir parler en phrases " +
                 "complètes). Ces séances représentent ~75 % du volume hebdo : " +
-                "c'est là que se construit l'endurance, ne les rends jamais plus dures.
+                "c'est là que se construit l'endurance, ne les rends jamais plus dures.",
         ),
         Template(
             Sports.RIDE,
@@ -122,7 +122,7 @@ object WorkoutTemplates {
                 "tenir la forme.\n\nConseils du coach : les efforts se font à " +
                 "80-88 % FTP (respiration amples mais contrôlée). Échauffe-toi " +
                 "sérieusement avant le premier effort, et garde les jambes fraîches : " +
-                "pas de séance de qualité si tu sens une fatigue anormale.
+                "pas de séance de qualité si tu sens une fatigue anormale.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 45, 65),
                 WorkoutSuggester.SuggestedBlock(
