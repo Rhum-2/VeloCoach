@@ -140,7 +140,7 @@ object WorkoutTemplates {
                 "courte.\n\nConseils du coach : intensité constante sur les 6 " +
                 "répétitions (110-125 % FTP) — le dernier doit être aussi fort " +
                 "que le premier. Ne fais jamais cette séance la veille d'une " +
-                "sortie longue.
+                "sortie longue.",
             intervalSeconds = 60, reps = 6, recoverySeconds = 60, low = 110, high = 125
         ),
         ride15Intervals(
@@ -149,7 +149,7 @@ object WorkoutTemplates {
                 "de 6 minutes au seuil.\n\nConseils du coach : cible 95-100 % " +
                 "FTP, allure régulière. Si tu exploses avant la fin du bloc, " +
                 "réduis la puissance de départ de 5 % : le seuil se travaille en " +
-                "régularité, pas en à-coups.
+                "régularité, pas en à-coups.",
             intervalSeconds = 360, reps = 2, recoverySeconds = 180, low = 95, high = 100
         ),
         Template(
@@ -160,7 +160,7 @@ object WorkoutTemplates {
                 "trainer.\n\nConseils du coach : ventilation de la pièce et " +
                 "hydratation indispensables en indoor. Si la cadence chute sous " +
                 "80 tr/min en fin de bloc, termine sur le dernier bloc et passe " +
-                "au retour au calme.
+                "au retour au calme.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 45, 65),
                 WorkoutSuggester.SuggestedBlock(
@@ -177,7 +177,7 @@ object WorkoutTemplates {
                 "Longue sortie en zone 2.\n\nConseils du coach : nutrition et " +
                 "hydratation à tester comme le jour de course (~60 g de glucides " +
                 "par heure au-delà de 2 h). Reste en zone 2 (60-70 % FTP) malgré " +
-                "les relances : les bonus d'intensité se paient le lendemain.
+                "les relances : les bonus d'intensité se paient le lendemain.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 900, 45, 60),
                 WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 6600, 60, 70),
@@ -196,7 +196,7 @@ object WorkoutTemplates {
                 "respiratoire.\n\nConseils du coach : allure 5:53–6:52/km — tu " +
                 "dois pouvoir parler en phrases complètes pendant toute la " +
                 "séance. Si tu es essoufflé, ralentis : la vitesse viendra de " +
-                "l'accumulation, pas de la douleur.
+                "l'accumulation, pas de la douleur.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 50, 60),
                 WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 1500, 60, 70),
@@ -210,7 +210,7 @@ object WorkoutTemplates {
                 "piste (ou 90 s rapides) à l'allure 5 km.\n\nConseils du coach : " +
                 "récupération en trottinant, jamais à l'arrêt. Allures régulières " +
                 "sur les 8 répétitions ; jamais la veille d'une séance de qualité " +
-                "vélo.
+                "vélo.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 55, 65),
                 WorkoutSuggester.SuggestedBlock(
@@ -227,7 +227,7 @@ object WorkoutTemplates {
                 "10 minutes à l'allure semi-marathon.\n\nConseils du coach : " +
                 "récupération 2 min en trottinant entre les blocs. Effort " +
                 "contrôlé : tu dois sentir que tu pourrais tenir 5 min de plus " +
-                "à la fin de chaque bloc.
+                "à la fin de chaque bloc.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 55, 65),
                 WorkoutSuggester.SuggestedBlock(
@@ -243,7 +243,7 @@ object WorkoutTemplates {
             "Objectif : endurance fondamentale longue.\n\nUne heure pour " +
                 "construire le moteur aérobie du coureur.\n\nConseils du coach : " +
                 "allure 5:53–6:52/km, terrain souple si possible. Pas de chronomètre " +
-                "mental : c'est une séance d'accumulation, pas de performance.
+                "mental : c'est une séance d'accumulation, pas de performance.",
             blocks = listOf(
                 WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 50, 60),
                 WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 3000, 60, 70),
@@ -290,7 +290,7 @@ object WorkoutTemplates {
                 "Idéale en débutant ou en entretien.\n\nConseils du coach : " +
                 "technique avant charge. À placer 2 fois par semaine, jamais la " +
                 "veille d'une séance de qualité : la muscu se programme sur les " +
-                "jours de repos ou après une séance facile.
+                "jours de repos ou après une séance facile.",
             listOf(
                 Exercise("Squats au poids du corps", 3, 40, 45),
                 Exercise("Pompes", 3, 30, 45),
@@ -304,7 +304,7 @@ object WorkoutTemplates {
             "Objectif : un tronc solide — le point d'appui du pédalage et de " +
                 "la course.\n\nConseils du coach : gainage en qualité, pas en " +
                 "volume : stoppe la série dès que la posture se dégrade. Peut se " +
-                "faire n'importe quel jour, idéalement après une séance facile.
+                "faire n'importe quel jour, idéalement après une séance facile.",
             listOf(
                 Exercise("Planche", 3, 45, 45),
                 Exercise("Planche latérale (gauche)", 3, 30, 30),
@@ -318,7 +318,7 @@ object WorkoutTemplates {
             "Objectif : appuis solides — gérer l'impact de la course.\n\n" +
                 "Conseils du coach : plyométrie légère, sols stables, on reste " +
                 "explosif et propre. À éviter la veille d'une séance de qualité " +
-                "course à pied.
+                "course à pied.",
             listOf(
                 Exercise("Corde à sauter", 4, 45, 45),
                 Exercise("Sauts sur place", 3, 30, 45),
@@ -332,7 +332,7 @@ object WorkoutTemplates {
             "Objectif : jambes fortes pour le vélo et la course.\n\nConseils " +
                 "du coach : charge raisonnable, on privilégie l'amplitude et le " +
                 "contrôle. Séance lourde = minimum 48 h avant une séance de " +
-                "qualité vélo.
+                "qualité vélo.",
             listOf(
                 Exercise("Squats (chargés si dispo)", 4, 45, 60),
                 Exercise("Fentes bulgares", 3, 40, 60),
