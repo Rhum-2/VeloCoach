@@ -99,15 +99,13 @@ class WorkoutRepository(
 
     fun observeRides() = rideDao.observeAll()
 
-    // ———— Objectif course (plan multi-semaines) ————
+    // ———— Objectifs course (plan multi-semaines, plusieurs par an) ————
 
-    fun observeRaceGoal() = raceGoalDao.observe()
-
-    suspend fun getRaceGoalOnce() = raceGoalDao.get()
+    fun observeRaceGoals() = raceGoalDao.observeAll()
 
     suspend fun saveRaceGoal(goal: RaceGoalEntity) = raceGoalDao.upsert(goal)
 
-    suspend fun deleteRaceGoal() = raceGoalDao.delete()
+    suspend fun deleteRaceGoal(id: Long) = raceGoalDao.delete(id)
 
     suspend fun saveRide(ride: RideEntity): Long = rideDao.insert(ride)
 

@@ -59,6 +59,7 @@ fun PlanScreen(
     val trainingStatus by viewModel.trainingStatus.collectAsStateWithLifecycle()
     val garminSync by viewModel.garminSync.collectAsStateWithLifecycle()
     val raceGoal by viewModel.raceGoal.collectAsStateWithLifecycle()
+    val raceGoals by viewModel.raceGoals.collectAsStateWithLifecycle()
     // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
     val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
@@ -144,6 +145,18 @@ fun PlanScreen(
                             "🏁 Plan avant course — ${goal.name}",
                             style = MaterialTheme.typography.titleMedium
                         )
+                        // Sélecteur d'objectif quand plusieurs sont définis.
+                        if (raceGoals.size > 1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                raceGoals.forEach { g ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = raceGoal?.id == g.id,
+                                        onClick = { viewModel.selectGoal(g.id) },
+                                        label = { Text(g.name) }
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             buildString {
                                 if (goal.distanceKm > 0) append("${goal.distanceKm} km")

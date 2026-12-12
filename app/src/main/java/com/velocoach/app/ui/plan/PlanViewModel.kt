@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -85,9 +86,27 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Objectif de course daté (plan multi-semaines), ou null. */
-    val raceGoal: StateFlow<RaceGoalEntity?> = repo.observeRaceGoal()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** Objectifs de course (plusieurs possibles dans l'année). */
+    val raceGoals: StateFlow<List<RaceGoalEntity>> = repo.observeRaceGoals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Objectif sélectionné manuellement pour l'affichage du plan (ou null). */
+    private val selectedGoalId = MutableStateFlow<Long?>(null)
+
+    fun selectGoal(id: Long) {
+        selectedGoalId.value = id
+    }
+
+    /**
+     * Objectif actif du plan : celui sélectionné par l'utilisateur, sinon le
+     * prochain objectif à venir, sinon le plus récent (course passée).
+     */
+    val raceGoal: StateFlow<RaceGoalEntity?> = combine(raceGoals, selectedGoalId) { goals, selected ->
+        val today = LocalDate.now().toEpochDay()
+        selected?.let { id -> goals.firstOrNull { it.id == id } }
+            ?: goals.firstOrNull { it.raceDateEpochDay >= today }
+            ?: goals.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _garminSync = MutableStateFlow<GarminSyncState>(GarminSyncState.Idle)
     val garminSync: StateFlow<GarminSyncState> = _garminSync.asStateFlow()

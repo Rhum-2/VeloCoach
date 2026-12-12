@@ -103,7 +103,7 @@ data class AthleteProfileEntity(
  */
 @Entity(tableName = "race_goal")
 data class RaceGoalEntity(
-    @PrimaryKey val id: Long = 1,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String = "",
     val raceDateEpochDay: Long = 0,
     val distanceKm: Int = 0,

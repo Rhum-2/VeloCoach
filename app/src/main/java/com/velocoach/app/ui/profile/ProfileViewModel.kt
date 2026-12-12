@@ -104,16 +104,17 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repo.saveGoal(goal) }
     }
 
-    // ———— Objectif course (plan multi-semaines) ————
+    // ———— Objectifs course (plan multi-semaines, plusieurs par an) ————
 
-    val raceGoal: StateFlow<RaceGoalEntity?> = repo.observeRaceGoal()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val raceGoals: StateFlow<List<RaceGoalEntity>> = repo.observeRaceGoals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Enregistre l'objectif de course. [dateText] au format AAAA-MM-JJ ;
-     * renvoie un message d'erreur ou null si tout va bien.
+     * Enregistre un objectif de course (id = 0 pour en créer un nouveau).
+     * [dateText] au format AAAA-MM-JJ ; renvoie un message d'erreur ou null.
      */
     fun saveRaceGoal(
+        id: Long,
         name: String,
         dateText: String,
         distanceKm: Int,
@@ -136,7 +137,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             repo.saveRaceGoal(
                 RaceGoalEntity(
-                    id = 1,
+                    id = id,
                     name = name.trim(),
                     raceDateEpochDay = date.toEpochDay(),
                     distanceKm = distanceKm,
@@ -150,8 +151,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun deleteRaceGoal() {
-        viewModelScope.launch { repo.deleteRaceGoal() }
+    fun deleteRaceGoal(id: Long) {
+        viewModelScope.launch { repo.deleteRaceGoal(id) }
     }
 
     /** Recherche une version plus récente sur GitHub. */

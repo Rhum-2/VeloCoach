@@ -49,7 +49,7 @@ fun ProfileScreen(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val garminState by viewModel.garminState.collectAsStateWithLifecycle()
     val garminMfa by viewModel.garminMfa.collectAsStateWithLifecycle()
-    val raceGoal by viewModel.raceGoal.collectAsStateWithLifecycle()
+    val raceGoals by viewModel.raceGoals.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var ftpText by remember { mutableStateOf("") }
     var hrText by remember { mutableStateOf("") }
@@ -257,7 +257,7 @@ fun ProfileScreen(
 
             // ————— Mise à jour de l'application —————
             // ———— Objectif course / plan multi-semaines ————
-            RaceGoalCard(raceGoal = raceGoal, viewModel = viewModel)
+            RaceGoalCard(raceGoals = raceGoals, viewModel = viewModel)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -437,17 +437,18 @@ private fun ZoneRow(name: String, percent: String, lowWatts: Int, highWatts: Int
 }
 
 /**
- * Carte « Objectif course » : définit une course/objectif daté (nom, date,
- * km, D+, vitesse ou allure cible). Une fois défini, le bouton « Générer ma
- * semaine » de l'onglet Semaine suit le plan multi-semaines avant la course,
- * adapté à la fois à l'objectif et à la forme du moment (CTL/ATL).
+ * Carte « Objectifs course » : gère plusieurs courses/objectifs datés dans
+ * l'année (nom, date, km, D+, vitesse ou allure cible). Pour chaque objectif,
+ * le bouton « Générer ma semaine » de l'onglet Semaine suit le plan
+ * multi-semaines avant la course, adapté à la fois à l'objectif et à la forme
+ * du moment (CTL/ATL).
  */
 @Composable
 private fun RaceGoalCard(
-    raceGoal: com.velocoach.app.data.RaceGoalEntity?,
+    raceGoals: List<com.velocoach.app.data.RaceGoalEntity>,
     viewModel: ProfileViewModel
 ) {
-    var editing by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<Long?>(null) }
     var name by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf("") }
     var distanceText by remember { mutableStateOf("") }
@@ -458,7 +459,7 @@ private fun RaceGoalCard(
     var error by remember { mutableStateOf<String?>(null) }
 
     fun startEditing(goal: com.velocoach.app.data.RaceGoalEntity?) {
-        editing = true
+        editingId = goal?.id ?: 0L
         error = null
         name = goal?.name ?: ""
         dateText = goal?.let {
@@ -478,18 +479,19 @@ private fun RaceGoalCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Objectif course", style = MaterialTheme.typography.titleMedium)
+            Text("Objectifs course", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Définis une course ou un objectif daté : le coach construit un plan " +
-                    "sur plusieurs semaines (foncier → vélocité → force → puissance → " +
-                    "spécifique → affûtage), adapté à la fois à ton objectif (km, D+, " +
-                    "allure/vitesse) et à ta forme du moment (CTL/ATL).",
+                "Ajoute une ou plusieurs courses ou objectifs datés dans l'année : " +
+                    "le coach construit un plan sur plusieurs semaines (foncier → " +
+                    "vélocité → force → puissance → spécifique → affûtage), adapté à " +
+                    "la fois à chaque objectif (km, D+, allure/vitesse) et à ta forme " +
+                    "du moment (CTL/ATL). L'onglet Semaine suit le prochain objectif à venir.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            val goal = raceGoal
-            if (goal != null && !editing) {
+            // ———— Liste des objectifs ————
+            raceGoals.forEach { goal ->
                 val weeksLeft = com.velocoach.app.domain.RacePlanGenerator.weeksToRace(
                     com.velocoach.app.domain.RacePlanGenerator.inputOf(goal),
                     java.time.LocalDate.now().toEpochDay()
@@ -498,40 +500,43 @@ private fun RaceGoalCard(
                     com.velocoach.app.domain.RacePlanGenerator.inputOf(goal),
                     java.time.LocalDate.now().toEpochDay()
                 )
-                Text(
-                    buildString {
-                        append("🏁 ${goal.name}")
-                        append(" — ")
-                        append(
-                            java.time.LocalDate.ofEpochDay(goal.raceDateEpochDay)
-                                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.FRENCH))
-                        )
-                        if (goal.distanceKm > 0) append(" · ${goal.distanceKm} km")
-                        if (goal.dPlusM > 0) append(" · ${goal.dPlusM} m D+")
-                        if (goal.sport == com.velocoach.app.domain.Sports.RIDE && goal.targetSpeedKmh > 5) {
-                            append(" · cible ${goal.targetSpeedKmh} km/h")
-                        }
-                        if (goal.sport == com.velocoach.app.domain.Sports.RUN && goal.targetPaceSecPerKm > 0) {
-                            append(" · cible ${com.velocoach.app.domain.RacePlanGenerator.formatPace(goal.targetPaceSecPerKm)}/km")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    when {
-                        weeksLeft <= 0 -> "Semaine de la course — affûtage final !"
-                        else -> "J-${weeksLeft * 7} · phase actuelle : ${phase.label}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { startEditing(goal) }) { Text("Modifier") }
-                    TextButton(onClick = viewModel::deleteRaceGoal) { Text("Supprimer") }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        buildString {
+                            append("🏁 ${goal.name}")
+                            append(" — ")
+                            append(
+                                java.time.LocalDate.ofEpochDay(goal.raceDateEpochDay)
+                                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.FRENCH))
+                            )
+                            if (goal.distanceKm > 0) append(" · ${goal.distanceKm} km")
+                            if (goal.dPlusM > 0) append(" · ${goal.dPlusM} m D+")
+                            if (goal.sport == com.velocoach.app.domain.Sports.RIDE && goal.targetSpeedKmh > 5) {
+                                append(" · cible ${goal.targetSpeedKmh} km/h")
+                            }
+                            if (goal.sport == com.velocoach.app.domain.Sports.RUN && goal.targetPaceSecPerKm > 0) {
+                                append(" · cible ${com.velocoach.app.domain.RacePlanGenerator.formatPace(goal.targetPaceSecPerKm)}/km")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        when {
+                            weeksLeft <= 0 -> "Semaine de la course — affûtage final !"
+                            else -> "J-${weeksLeft * 7} · phase actuelle : ${phase.label}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { startEditing(goal) }) { Text("Modifier") }
+                        TextButton(onClick = { viewModel.deleteRaceGoal(goal.id) }) { Text("Supprimer") }
+                    }
                 }
             }
 
-            if (editing || goal == null) {
+            // ———— Formulaire (nouvel objectif ou modification) ————
+            if (editingId != null) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -603,6 +608,7 @@ private fun RaceGoalCard(
                                 (paceParts[0].toIntOrNull() ?: 0) * 60 + (paceParts[1].toIntOrNull() ?: 0)
                             } else 0
                             viewModel.saveRaceGoal(
+                                id = editingId ?: 0L,
                                 name = name,
                                 dateText = dateText,
                                 distanceKm = distanceText.toIntOrNull() ?: 0,
@@ -612,14 +618,18 @@ private fun RaceGoalCard(
                                 sport = if (isRun) com.velocoach.app.domain.Sports.RUN
                                 else com.velocoach.app.domain.Sports.RIDE
                             ) { err ->
-                                if (err != null) error = err else editing = false
+                                if (err != null) error = err else editingId = null
                             }
                         },
                         enabled = name.isNotBlank() && dateText.isNotBlank()
                     ) {
                         Text("Enregistrer l'objectif")
                     }
-                    TextButton(onClick = { editing = false }) { Text("Annuler") }
+                    TextButton(onClick = { editingId = null }) { Text("Annuler") }
+                }
+            } else {
+                Button(onClick = { startEditing(null) }) {
+                    Text("Ajouter un objectif")
                 }
             }
         }

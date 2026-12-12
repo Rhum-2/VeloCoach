@@ -86,17 +86,17 @@ interface AthleteProfileDao {
 @Dao
 interface RaceGoalDao {
 
-    @Query("SELECT * FROM race_goal WHERE id = 1")
-    fun observe(): Flow<RaceGoalEntity?>
+    @Query("SELECT * FROM race_goal ORDER BY raceDateEpochDay")
+    fun observeAll(): Flow<List<RaceGoalEntity>>
 
-    @Query("SELECT * FROM race_goal WHERE id = 1")
-    suspend fun get(): RaceGoalEntity?
+    @Query("SELECT * FROM race_goal WHERE id = :id")
+    suspend fun getById(id: Long): RaceGoalEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(goal: RaceGoalEntity)
 
-    @Query("DELETE FROM race_goal WHERE id = 1")
-    suspend fun delete()
+    @Query("DELETE FROM race_goal WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Dao
@@ -190,6 +190,33 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Plusieurs objectifs de course dans l'année : la clé passe en
+        // auto-increment (la table précédente ne contenait qu'une ligne id=1).
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS race_goal_new (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL, " +
+                "raceDateEpochDay INTEGER NOT NULL, " +
+                "distanceKm INTEGER NOT NULL, " +
+                "dPlusM INTEGER NOT NULL, " +
+                "targetSpeedKmh REAL NOT NULL, " +
+                "targetPaceSecPerKm INTEGER NOT NULL, " +
+                "sport TEXT NOT NULL DEFAULT 'RIDE', " +
+                "PRIMARY KEY(id))"
+        )
+        db.execSQL(
+            "INSERT INTO race_goal_new " +
+                "(id, name, raceDateEpochDay, distanceKm, dPlusM, targetSpeedKmh, targetPaceSecPerKm, sport) " +
+                "SELECT id, name, raceDateEpochDay, distanceKm, dPlusM, targetSpeedKmh, targetPaceSecPerKm, sport " +
+                "FROM race_goal"
+        )
+        db.execSQL("DROP TABLE race_goal")
+        db.execSQL("ALTER TABLE race_goal_new RENAME TO race_goal")
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -221,7 +248,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         ActivityEntity::class,
         RaceGoalEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
