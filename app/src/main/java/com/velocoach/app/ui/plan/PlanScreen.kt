@@ -58,6 +58,7 @@ fun PlanScreen(
     val generating by viewModel.generating.collectAsStateWithLifecycle()
     val trainingStatus by viewModel.trainingStatus.collectAsStateWithLifecycle()
     val garminSync by viewModel.garminSync.collectAsStateWithLifecycle()
+    val raceGoal by viewModel.raceGoal.collectAsStateWithLifecycle()
     // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
     val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
@@ -130,6 +131,66 @@ fun PlanScreen(
             else -> {}
         }
 
+        // ———————— Plan avant course (objectif daté) ————————
+        raceGoal?.let { goal ->
+            if (goal.raceDateEpochDay > 0) {
+                val input = remember(goal) { com.velocoach.app.domain.RacePlanGenerator.inputOf(goal) }
+                val overview = remember(goal, weekStart) {
+                    com.velocoach.app.domain.RacePlanGenerator.overview(input, weekStart)
+                }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "🏁 Plan avant course — ${goal.name}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            buildString {
+                                if (goal.distanceKm > 0) append("${goal.distanceKm} km")
+                                if (goal.dPlusM > 0) append(" · ${goal.dPlusM} m D+")
+                                if (goal.sport == Sports.RIDE && goal.targetSpeedKmh > 5) {
+                                    append(" · cible ${goal.targetSpeedKmh} km/h")
+                                }
+                                if (goal.sport == Sports.RUN && goal.targetPaceSecPerKm > 0) {
+                                    append(" · cible ${com.velocoach.app.domain.RacePlanGenerator.formatPace(goal.targetPaceSecPerKm)}/km")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        overview.forEach { week ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    java.time.LocalDate.ofEpochDay(week.startEpochDay)
+                                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
+                                        + (if (week.isRaceWeek) " 🏁" else ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    week.phase.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Text(
+                            "Chaque semaine générée reste adaptée à ta forme du moment : " +
+                                "si la forme est négative, les intensités du plan sont " +
+                                "remplacées par de l'endurance.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed((0..6).toList()) { _, index ->
                 val epochDay = weekStart + index
@@ -178,18 +239,40 @@ fun PlanScreen(
     }
 
     if (showGenerateDialog) {
+        // Si un objectif de course est défini, la semaine suit le plan avant course.
+        val activeGoal = raceGoal?.takeIf { it.raceDateEpochDay > 0 }
+        val raceWeekPlan = if (activeGoal != null) {
+            val input = remember(activeGoal) {
+                com.velocoach.app.domain.RacePlanGenerator.inputOf(activeGoal)
+            }
+            remember(input, weekStart, trainingStatus) {
+                com.velocoach.app.domain.RacePlanGenerator.generateWeek(
+                    input, weekStart, trainingStatus.shape, WeeklyPlanner.WeekendMode.LONG_RIDE
+                )
+            }
+        } else null
         AlertDialog(
             onDismissRequest = { showGenerateDialog = false },
             title = { Text("Générer la semaine") },
             text = {
                 Column {
-                    Text(
-                        weekType.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(weekType.coachNote, style = MaterialTheme.typography.bodySmall)
+                    if (raceWeekPlan != null) {
+                        Text(
+                            "Plan ${raceGoal?.name} — phase ${raceWeekPlan.phase.label} (J-${(raceWeekPlan.weeksToRace * 7).coerceAtLeast(0)})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(raceWeekPlan.coachNote, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(
+                            weekType.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(weekType.coachNote, style = MaterialTheme.typography.bodySmall)
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Forme actuelle : " + trainingStatus.formLabel() +

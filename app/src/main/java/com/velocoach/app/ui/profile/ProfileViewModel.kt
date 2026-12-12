@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.AthleteProfileEntity
+import com.velocoach.app.data.RaceGoalEntity
 import com.velocoach.app.garmin.GarminClient
 import com.velocoach.app.garmin.GarminPrefs
 import com.velocoach.app.util.AppUpdateChecker
@@ -101,6 +102,56 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun setGoal(goal: String) {
         viewModelScope.launch { repo.saveGoal(goal) }
+    }
+
+    // ———— Objectif course (plan multi-semaines) ————
+
+    val raceGoal: StateFlow<RaceGoalEntity?> = repo.observeRaceGoal()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Enregistre l'objectif de course. [dateText] au format AAAA-MM-JJ ;
+     * renvoie un message d'erreur ou null si tout va bien.
+     */
+    fun saveRaceGoal(
+        name: String,
+        dateText: String,
+        distanceKm: Int,
+        dPlusM: Int,
+        targetSpeedKmh: Double,
+        targetPaceSecPerKm: Int,
+        sport: String,
+        onResult: (String?) -> Unit
+    ) {
+        val date = try {
+            java.time.LocalDate.parse(dateText.trim())
+        } catch (e: Exception) {
+            onResult("Date invalide — format attendu AAAA-MM-JJ (ex. 2025-07-06).")
+            return
+        }
+        if (name.isBlank()) {
+            onResult("Donne un nom à ta course ou ton objectif.")
+            return
+        }
+        viewModelScope.launch {
+            repo.saveRaceGoal(
+                RaceGoalEntity(
+                    id = 1,
+                    name = name.trim(),
+                    raceDateEpochDay = date.toEpochDay(),
+                    distanceKm = distanceKm,
+                    dPlusM = dPlusM,
+                    targetSpeedKmh = targetSpeedKmh,
+                    targetPaceSecPerKm = targetPaceSecPerKm,
+                    sport = sport
+                )
+            )
+            onResult(null)
+        }
+    }
+
+    fun deleteRaceGoal() {
+        viewModelScope.launch { repo.deleteRaceGoal() }
     }
 
     /** Recherche une version plus récente sur GitHub. */

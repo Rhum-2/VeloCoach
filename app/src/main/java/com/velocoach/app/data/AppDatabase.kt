@@ -84,6 +84,22 @@ interface AthleteProfileDao {
 }
 
 @Dao
+interface RaceGoalDao {
+
+    @Query("SELECT * FROM race_goal WHERE id = 1")
+    fun observe(): Flow<RaceGoalEntity?>
+
+    @Query("SELECT * FROM race_goal WHERE id = 1")
+    suspend fun get(): RaceGoalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(goal: RaceGoalEntity)
+
+    @Query("DELETE FROM race_goal WHERE id = 1")
+    suspend fun delete()
+}
+
+@Dao
 interface RideDao {
 
     @Query("SELECT * FROM rides ORDER BY startedAt DESC")
@@ -156,6 +172,24 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Objectif de course daté : point d'ancrage du plan multi-semaines.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS race_goal (" +
+                "id INTEGER NOT NULL, " +
+                "name TEXT NOT NULL, " +
+                "raceDateEpochDay INTEGER NOT NULL, " +
+                "distanceKm INTEGER NOT NULL, " +
+                "dPlusM INTEGER NOT NULL, " +
+                "targetSpeedKmh REAL NOT NULL, " +
+                "targetPaceSecPerKm INTEGER NOT NULL, " +
+                "sport TEXT NOT NULL DEFAULT 'RIDE', " +
+                "PRIMARY KEY(id))"
+        )
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -184,9 +218,10 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         PlanEntryEntity::class,
         AthleteProfileEntity::class,
         RideEntity::class,
-        ActivityEntity::class
+        ActivityEntity::class,
+        RaceGoalEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -195,4 +230,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun athleteProfileDao(): AthleteProfileDao
     abstract fun rideDao(): RideDao
     abstract fun activityDao(): ActivityDao
+    abstract fun raceGoalDao(): RaceGoalDao
 }

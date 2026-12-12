@@ -97,6 +97,25 @@ data class AthleteProfileEntity(
 )
 
 /**
+ * Objectif de course daté (style Kiprun Pacer) : sert de point d'ancrage au
+ * plan d'entraînement multi-semaines. Chaque semaine du plan est adaptée à la
+ * fois à cet objectif (km, D+, allure/vitesse cible) et à la forme du moment.
+ */
+@Entity(tableName = "race_goal")
+data class RaceGoalEntity(
+    @PrimaryKey val id: Long = 1,
+    val name: String = "",
+    val raceDateEpochDay: Long = 0,
+    val distanceKm: Int = 0,
+    val dPlusM: Int = 0,
+    // Vitesse moyenne cible (km/h) pour une course vélo (0 = non renseignée).
+    val targetSpeedKmh: Double = 0.0,
+    // Allure cible en secondes par km pour une course à pied (0 = non renseignée).
+    val targetPaceSecPerKm: Int = 0,
+    val sport: String = "RIDE"
+)
+
+/**
  * Activité importée (Strava, Garmin via GPX, ou autre).
  * Les points GPS sont stockés en JSON (comme pour RideEntity) pour dessiner
  * la trace sur la carte sans dépendance externe.

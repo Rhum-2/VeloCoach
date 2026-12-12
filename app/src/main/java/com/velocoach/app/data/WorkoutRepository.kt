@@ -5,7 +5,8 @@ class WorkoutRepository(
     private val planDao: PlanDao,
     private val athleteProfileDao: AthleteProfileDao,
     private val rideDao: RideDao,
-    private val activityDao: ActivityDao
+    private val activityDao: ActivityDao,
+    private val raceGoalDao: RaceGoalDao
 ) {
 
     fun observeWorkouts() = workoutDao.observeAll()
@@ -97,6 +98,16 @@ class WorkoutRepository(
     }
 
     fun observeRides() = rideDao.observeAll()
+
+    // ———— Objectif course (plan multi-semaines) ————
+
+    fun observeRaceGoal() = raceGoalDao.observe()
+
+    suspend fun getRaceGoalOnce() = raceGoalDao.get()
+
+    suspend fun saveRaceGoal(goal: RaceGoalEntity) = raceGoalDao.upsert(goal)
+
+    suspend fun deleteRaceGoal() = raceGoalDao.delete()
 
     suspend fun saveRide(ride: RideEntity): Long = rideDao.insert(ride)
 

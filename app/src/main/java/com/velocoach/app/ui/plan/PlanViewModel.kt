@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.AthleteProfileEntity
+import com.velocoach.app.data.RaceGoalEntity
 import com.velocoach.app.data.WorkoutWithBlocks
 import com.velocoach.app.domain.ActivityFormat
 import com.velocoach.app.domain.TrainingMath
@@ -82,6 +83,10 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Profil (FTP / FC max) pour convertir les cibles en watts / bpm. */
     val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Objectif de course daté (plan multi-semaines), ou null. */
+    val raceGoal: StateFlow<RaceGoalEntity?> = repo.observeRaceGoal()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _garminSync = MutableStateFlow<GarminSyncState>(GarminSyncState.Idle)
@@ -164,11 +169,13 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Génère la semaine type : 2 × 15 km par jour du lundi au vendredi,
-     * sortie longue ou home trainer le samedi, repos le dimanche.
-     * Le type de semaine (découverte, allègement, foncier, développement,
-     * affûtage) est choisi selon l'état de forme ; les jours déjà remplis
-     * ne sont pas modifiés.
+     * Génère la semaine :
+     * - si un objectif de course daté est défini, la semaine suit le plan
+     *   multi-semaines avant la course (périodisation foncier → vélocité →
+     *   force → puissance → spécifique → affûtage), adapté à la fois à
+     *   l'objectif (km, D+, allure/vitesse) et à la forme du moment ;
+     * - sinon : semaine type 2 × 15 km / jour pilotée par la forme.
+     * Les jours déjà remplis ne sont pas modifiés.
      */
     fun generateWeek(weekStartEpochDay: Long, mode: WeeklyPlanner.WeekendMode) {
         viewModelScope.launch {
@@ -177,7 +184,16 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
             // (allègement si fatigué, développement si en forme, etc.).
             val shape = trainingStatus.value.shape
             val filledDays = plan.value.keys
-            WeeklyPlanner.generate(weekStartEpochDay, mode, shape).sessions.forEach { session ->
+            val goal = raceGoal.value
+            val sessions = if (goal != null && goal.raceDateEpochDay > 0) {
+                com.velocoach.app.domain.RacePlanGenerator.generateWeek(
+                    com.velocoach.app.domain.RacePlanGenerator.inputOf(goal),
+                    weekStartEpochDay, shape, mode
+                ).sessions
+            } else {
+                WeeklyPlanner.generate(weekStartEpochDay, mode, shape).sessions
+            }
+            sessions.forEach { session ->
                 // Ne remplit que les jours encore vides, pour ne pas écraser le planning existant.
                 if (session.epochDay !in filledDays) {
                     val workoutId = repo.createFromTemplate(session.template)
