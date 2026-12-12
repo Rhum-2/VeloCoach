@@ -160,7 +160,7 @@ object RacePlanGenerator {
     private fun formatDuration(seconds: Long): String {
         val h = seconds / 3600
         val m = (seconds % 3600) / 60
-        return if (m == 0) "${h}h" else "${h}h${m.toString().padStart(2, '0')}"
+        return if (m == 0L) "${h}h" else "${h}h${m.toString().padStart(2, '0')}"
     }
 
     // ———— Génération d'une semaine ————————————————————————————————————
