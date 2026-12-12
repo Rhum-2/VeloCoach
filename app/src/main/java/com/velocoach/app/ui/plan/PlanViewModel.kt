@@ -82,6 +82,31 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     private val _generating = MutableStateFlow(false)
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
 
+    // ———— Calendrier défilable sur 4 semaines ————
+
+    private val _calendarStart = MutableStateFlow(Weeks.currentWeekStart())
+    val calendarStart: StateFlow<Long> = _calendarStart.asStateFlow()
+
+    /** Décale la fenêtre du calendrier de [weeks] semaines (négatif = passé). */
+    fun shiftCalendar(weeks: Int) {
+        _calendarStart.value += weeks * 7
+    }
+
+    /** Recentre le calendrier sur la semaine courante. */
+    fun resetCalendar() {
+        _calendarStart.value = Weeks.currentWeekStart()
+    }
+
+    /** Séances des 4 semaines affichées dans le calendrier. */
+    val calendarPlan: StateFlow<Map<Long, List<WorkoutWithBlocks>>> = _calendarStart
+        .flatMapLatest { start -> repo.observePlanBetween(start, start + 27) }
+        .map { entries ->
+            entries
+                .filter { it.workout != null }
+                .groupBy({ it.entry.epochDay }, { it.workout!! })
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     /** Profil (FTP / FC max) pour convertir les cibles en watts / bpm. */
     val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

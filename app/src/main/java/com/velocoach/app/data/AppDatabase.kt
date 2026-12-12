@@ -203,8 +203,7 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
                 "dPlusM INTEGER NOT NULL, " +
                 "targetSpeedKmh REAL NOT NULL, " +
                 "targetPaceSecPerKm INTEGER NOT NULL, " +
-                "sport TEXT NOT NULL DEFAULT 'RIDE', " +
-                "PRIMARY KEY(id))"
+                "sport TEXT NOT NULL DEFAULT 'RIDE')"
         )
         db.execSQL(
             "INSERT INTO race_goal_new " +

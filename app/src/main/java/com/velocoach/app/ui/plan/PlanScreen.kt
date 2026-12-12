@@ -1,5 +1,6 @@
 package com.velocoach.app.ui.plan
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -60,6 +62,8 @@ fun PlanScreen(
     val garminSync by viewModel.garminSync.collectAsStateWithLifecycle()
     val raceGoal by viewModel.raceGoal.collectAsStateWithLifecycle()
     val raceGoals by viewModel.raceGoals.collectAsStateWithLifecycle()
+    val calendarStart by viewModel.calendarStart.collectAsStateWithLifecycle()
+    val calendarPlan by viewModel.calendarPlan.collectAsStateWithLifecycle()
     // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
     val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
@@ -203,6 +207,16 @@ fun PlanScreen(
                 }
             }
         }
+
+        // ———————— Calendrier défilable sur 4 semaines ————————
+        CalendarCard(
+            calStart = calendarStart,
+            plan = calendarPlan,
+            raceGoal = raceGoal,
+            onPrev = { viewModel.shiftCalendar(-1) },
+            onNext = { viewModel.shiftCalendar(1) },
+            onToday = viewModel::resetCalendar
+        )
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed((0..6).toList()) { _, index ->
@@ -470,4 +484,156 @@ private fun AssignWorkoutDialog(
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
     )
+}
+
+/** Emoji court par sport, pour les cellules du calendrier. */
+private fun sportEmoji(sport: String): String = when (sport) {
+    Sports.RUN -> "🏃"
+    Sports.STRENGTH -> "💪"
+    else -> "🚴"
+}
+
+private val DAY_LABELS = listOf("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
+
+/**
+ * Calendrier défilable sur 4 semaines : chaque semaine est une ligne
+ * (lundi → dimanche) avec, par jour, le numéro du jour et les séances
+ * prévues (emoji du sport). Les flèches font défiler le calendrier semaine
+ * par semaine ; « Aujourd'hui » recentre sur la semaine courante. Les
+ * semaines couvertes par un plan avant course affichent leur phase.
+ */
+@Composable
+private fun CalendarCard(
+    calStart: Long,
+    plan: Map<Long, List<WorkoutWithBlocks>>,
+    raceGoal: com.velocoach.app.data.RaceGoalEntity?,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToday: () -> Unit
+) {
+    val today = remember { java.time.LocalDate.now().toEpochDay() }
+    val activeGoal = raceGoal?.takeIf { it.raceDateEpochDay > 0 }
+    val raceInput = if (activeGoal != null) {
+        remember(activeGoal) { com.velocoach.app.domain.RacePlanGenerator.inputOf(activeGoal) }
+    } else null
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // ———— En-tête : navigation ————
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrev) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "4 semaines précédentes")
+                }
+                Text(
+                    "Calendrier",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onNext) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "4 semaines suivantes")
+                }
+            }
+            if (calStart != com.velocoach.app.domain.Weeks.currentWeekStart()) {
+                TextButton(onClick = onToday) { Text("Aujourd'hui") }
+            }
+
+            // ———— Jours de la semaine ————
+            Row(modifier = Modifier.fillMaxWidth()) {
+                DAY_LABELS.forEach { label ->
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+
+            // ———— 4 semaines ————
+            (0..3).forEach { weekIndex ->
+                val weekStart = calStart + weekIndex * 7
+                val phaseLabel = raceInput
+                    ?.takeIf { weekStart <= it.raceEpochDay + 6 }
+                    ?.let { input ->
+                        com.velocoach.app.domain.RacePlanGenerator.phaseFor(input, weekStart).first.label
+                    }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            java.time.LocalDate.ofEpochDay(weekStart)
+                                .format(java.time.format.DateTimeFormatter.ofPattern("'S.' w", java.util.Locale.FRENCH)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (phaseLabel != null) {
+                            Text(
+                                phaseLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        (0..6).forEach { dayOffset ->
+                            val epochDay = weekStart + dayOffset
+                            val sessions = plan[epochDay].orEmpty()
+                            val isToday = epochDay == today
+                            val isRaceDay = raceInput?.raceEpochDay == epochDay
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 1.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    java.time.LocalDate.ofEpochDay(epochDay).dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when {
+                                        isRaceDay -> MaterialTheme.colorScheme.primary
+                                        isToday -> MaterialTheme.colorScheme.onPrimary
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier
+                                        .then(
+                                            if (isToday) {
+                                                Modifier.background(
+                                                    MaterialTheme.colorScheme.primary,
+                                                    CircleShape
+                                                )
+                                            } else Modifier
+                                        )
+                                        .padding(horizontal = 4.dp)
+                                )
+                                if (isRaceDay) {
+                                    Text("🏁", style = MaterialTheme.typography.labelSmall)
+                                } else if (sessions.isNotEmpty()) {
+                                    val bySport = sessions.groupBy { it.workout.sport }
+                                    val emojis = bySport.entries.joinToString("") { (sport, list) ->
+                                        if (list.size > 1) "${list.size}${sportEmoji(sport)}" else sportEmoji(sport)
+                                    }
+                                    Text(
+                                        emojis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                } else {
+                                    Text("·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                "🚴 vélo · 🏃 course · 💪 muscu · 🏁 course J — utilise les flèches pour faire défiler",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
