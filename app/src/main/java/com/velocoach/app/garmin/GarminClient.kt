@@ -196,7 +196,9 @@ class GarminClient(private val prefs: GarminPrefs) {
         )
 
         // 1. Amorçage des cookies SSO.
-        httpRequest("$sso/sso/mobile/sso/en/sign-in?clientId=$ssoClientId", "GET", ssoHeaders, null)
+        // NB : les endpoints mobiles sont sso.garmin.com/mobile/... (SANS le
+        // préfixe /sso — sinon Garmin répond 404, cf. python-garminconnect).
+        httpRequest("$sso/mobile/sso/en/sign-in?clientId=$ssoClientId", "GET", ssoHeaders, null)
 
         // 2. Envoi des identifiants.
         val loginParams = "clientId=$ssoClientId&locale=en-US&service=" +
@@ -207,7 +209,7 @@ class GarminClient(private val prefs: GarminPrefs) {
             .put("rememberMe", false)
             .put("captchaToken", "")
         val loginResp = httpRequest(
-            "$sso/sso/mobile/api/login?$loginParams", "POST",
+            "$sso/mobile/api/login?$loginParams", "POST",
             ssoHeaders + mapOf(
                 "Content-Type" to "application/json",
                 "Accept" to "application/json"
@@ -231,7 +233,7 @@ class GarminClient(private val prefs: GarminPrefs) {
                     .put("reconsentList", JSONArray())
                     .put("mfaSetup", false)
                 val mfaResp = httpRequest(
-                    "$sso/sso/mobile/api/mfa/verifyCode?$loginParams", "POST",
+                    "$sso/mobile/api/mfa/verifyCode?$loginParams", "POST",
                     ssoHeaders + mapOf(
                         "Content-Type" to "application/json",
                         "Accept" to "application/json"
@@ -311,6 +313,12 @@ class GarminClient(private val prefs: GarminPrefs) {
     }
 
     private fun parseSsoJson(resp: Response): JSONObject {
+        if (resp.status == 404) {
+            throw GarminException(
+                "Endpoint de connexion Garmin introuvable (HTTP 404) — " +
+                    "mets l'application à jour."
+            )
+        }
         if (resp.status == 403 || resp.status == 429 || resp.status == 503) {
             throw GarminException(
                 "Garmin limite momentanément les connexions (HTTP ${resp.status}). " +
