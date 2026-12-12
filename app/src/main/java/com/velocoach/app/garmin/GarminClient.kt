@@ -175,6 +175,18 @@ class GarminClient(private val prefs: GarminPrefs) {
      * l'utilisateur ; elle doit suspendre jusqu'à la saisie.
      */
     suspend fun login(email: String, password: String, promptMfa: suspend (String) -> String) {
+        try {
+            doLogin(email, password, promptMfa)
+        } catch (e: GarminException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            throw GarminException(
+                "Garmin injoignable (${e.javaClass.simpleName}) — vérifie ta connexion internet."
+            )
+        }
+    }
+
+    private suspend fun doLogin(email: String, password: String, promptMfa: suspend (String) -> String) {
         cookies.clear()
         val sso = "https://sso.garmin.com"
         val ssoHeaders = mapOf(

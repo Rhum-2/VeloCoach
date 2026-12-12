@@ -11,6 +11,7 @@ import com.velocoach.app.garmin.GarminPrefs
 import com.velocoach.app.util.AppUpdateChecker
 import com.velocoach.app.util.AppUpdater
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** État de la recherche / installation de mise à jour. */
@@ -145,20 +147,26 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _garminState.value = GarminState.LoggingIn
             try {
-                GarminClient(garminPrefs).login(email, password) { method ->
-                    mfaDeferred = CompletableDeferred()
-                    _garminMfa.value = method
-                    val code = mfaDeferred!!.await()
-                    _garminMfa.value = null
-                    if (code.isBlank()) {
-                        throw GarminClient.GarminException("Connexion annulée.")
+                // Réseau bloquant : obligatoirement hors du thread principal.
+                withContext(Dispatchers.IO) {
+                    GarminClient(garminPrefs).login(email, password) { method ->
+                        mfaDeferred = CompletableDeferred()
+                        _garminMfa.value = method
+                        val code = mfaDeferred!!.await()
+                        _garminMfa.value = null
+                        if (code.isBlank()) {
+                            throw GarminClient.GarminException("Connexion annulée.")
+                        }
+                        code
                     }
-                    code
                 }
                 _garminState.value = GarminState.Connected(email)
             } catch (e: Exception) {
                 _garminMfa.value = null
-                _garminState.value = GarminState.Error(e.message ?: "Connexion Garmin impossible")
+                _garminState.value = GarminState.Error(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "Erreur réseau (${e.javaClass.simpleName}) — vérifie ta connexion"
+                )
             }
         }
     }
