@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,11 +57,13 @@ fun PlanScreen(
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val generating by viewModel.generating.collectAsStateWithLifecycle()
     val trainingStatus by viewModel.trainingStatus.collectAsStateWithLifecycle()
+    val garminSync by viewModel.garminSync.collectAsStateWithLifecycle()
     // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
     val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
     var catalogDay by remember { mutableStateOf<Long?>(null) }
     var showGenerateDialog by remember { mutableStateOf(false) }
+    var showGarminDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -95,6 +98,37 @@ fun PlanScreen(
             Text("Générer ma semaine (2 × 15 km / jour)")
         }
         Spacer(modifier = Modifier.height(8.dp))
+
+        // ————— Synchronisation Garmin Connect (calendrier) —————
+        OutlinedButton(
+            onClick = { showGarminDialog = true },
+            enabled = garminSync !is GarminSyncState.InProgress,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            when (val s = garminSync) {
+                is GarminSyncState.InProgress -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(18.dp).width(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Synchronisation ${s.done}/${s.total}…")
+                }
+                else -> Text("Synchroniser Garmin")
+            }
+        }
+        when (val s = garminSync) {
+            is GarminSyncState.Success -> Text(
+                "${s.count} séance(s) ajoutée(s) au calendrier Garmin ✓",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            is GarminSyncState.Error -> Text(
+                s.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            else -> {}
+        }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed((0..6).toList()) { _, index ->
@@ -181,6 +215,32 @@ fun PlanScreen(
                     }) { Text("Home trainer") }
                     TextButton(onClick = { showGenerateDialog = false }) { Text("Annuler") }
                 }
+            }
+        )
+    }
+
+    // ————— Dialog : confirmation synchronisation Garmin —————
+    if (showGarminDialog) {
+        AlertDialog(
+            onDismissRequest = { showGarminDialog = false },
+            title = { Text("Synchroniser avec Garmin") },
+            text = {
+                Text(
+                    "Chaque séance planifiée cette semaine sera créée dans ta " +
+                        "bibliothèque Garmin Connect et ajoutée au calendrier à sa " +
+                        "date (elle se synchronisera vers ta montre).\n\n" +
+                        "Attention : si tu synchronises deux fois la même semaine, " +
+                        "les séances seront créées en double."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showGarminDialog = false
+                    viewModel.syncWeekToGarmin()
+                }) { Text("Synchroniser") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGarminDialog = false }) { Text("Annuler") }
             }
         )
     }

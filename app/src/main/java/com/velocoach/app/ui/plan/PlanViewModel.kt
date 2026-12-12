@@ -4,12 +4,17 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
+import com.velocoach.app.data.AthleteProfileEntity
 import com.velocoach.app.data.WorkoutWithBlocks
 import com.velocoach.app.domain.ActivityFormat
 import com.velocoach.app.domain.TrainingMath
 import com.velocoach.app.domain.TrainingStatus
 import com.velocoach.app.domain.WeeklyPlanner
 import com.velocoach.app.domain.Weeks
+import com.velocoach.app.garmin.GarminClient
+import com.velocoach.app.garmin.GarminPrefs
+import com.velocoach.app.garmin.GarminWorkoutBuilder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +24,24 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** État de la synchronisation de la semaine vers le calendrier Garmin Connect. */
+sealed interface GarminSyncState {
+    /** Aucune synchronisation en cours. */
+    data object Idle : GarminSyncState
+
+    /** Séances créées et planifiées (done/total). */
+    data class InProgress(val done: Int, val total: Int) : GarminSyncState
+
+    /** Terminé : count séances ajoutées au calendrier Garmin. */
+    data class Success(val count: Int) : GarminSyncState
+
+    /** Échec (connexion, refus Garmin...). */
+    data class Error(val message: String) : GarminSyncState
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanViewModel(application: Application) : AndroidViewModel(application) {
@@ -56,6 +79,61 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _generating = MutableStateFlow(false)
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
+
+    /** Profil (FTP / FC max) pour convertir les cibles en watts / bpm. */
+    val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _garminSync = MutableStateFlow<GarminSyncState>(GarminSyncState.Idle)
+    val garminSync: StateFlow<GarminSyncState> = _garminSync.asStateFlow()
+
+    /**
+     * Crée chaque séance planifiée de la semaine affichée dans Garmin Connect
+     * et la place dans le calendrier Garmin à sa date (API mobile Garmin).
+     */
+    fun syncWeekToGarmin() {
+        viewModelScope.launch {
+            val entries = plan.value.toSortedMap()
+            val total = entries.values.sumOf { it.size }
+            if (total == 0) {
+                _garminSync.value =
+                    GarminSyncState.Error("Aucune séance planifiée cette semaine.")
+                return@launch
+            }
+            _garminSync.value = GarminSyncState.InProgress(0, total)
+            try {
+                val synced = withContext(Dispatchers.IO) {
+                    val p = profile.value
+                    val ftp = p?.ftpWatts ?: 0
+                    val maxHr = p?.maxHeartRate ?: 0
+                    val client = GarminClient(GarminPrefs(getApplication()))
+                    var done = 0
+                    for ((day, dayWorkouts) in entries) {
+                        val date = LocalDate.ofEpochDay(day)
+                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
+                        for (w in dayWorkouts) {
+                            val json = GarminWorkoutBuilder.build(w, ftp, maxHr)
+                            val workoutId = client.createWorkout(json)
+                            client.scheduleWorkout(workoutId, date)
+                            done++
+                            _garminSync.value = GarminSyncState.InProgress(done, total)
+                        }
+                    }
+                    done
+                }
+                _garminSync.value = GarminSyncState.Success(synced)
+            } catch (e: Exception) {
+                _garminSync.value =
+                    GarminSyncState.Error(e.message ?: "Synchronisation Garmin impossible")
+            }
+        }
+    }
+
+    fun resetGarminSync() {
+        if (_garminSync.value !is GarminSyncState.InProgress) {
+            _garminSync.value = GarminSyncState.Idle
+        }
+    }
 
     fun previousWeek() {
         _weekStart.value = _weekStart.value - 7

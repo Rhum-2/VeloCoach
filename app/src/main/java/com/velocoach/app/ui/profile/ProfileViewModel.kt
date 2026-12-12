@@ -6,10 +6,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocoach.app.VeloCoachApp
 import com.velocoach.app.data.AthleteProfileEntity
+import com.velocoach.app.garmin.GarminClient
+import com.velocoach.app.garmin.GarminPrefs
 import com.velocoach.app.util.AppUpdateChecker
 import com.velocoach.app.util.AppUpdater
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,9 +44,25 @@ sealed interface UpdateState {
     data class Error(val message: String) : UpdateState
 }
 
+/** État de la connexion Garmin Connect. */
+sealed interface GarminState {
+    /** Non connecté. */
+    data object Disconnected : GarminState
+
+    /** Connexion en cours (ou attente du code de vérification). */
+    data object LoggingIn : GarminState
+
+    /** Connecté (jeton valide, renouvelé automatiquement). */
+    data class Connected(val email: String) : GarminState
+
+    /** Échec de connexion. */
+    data class Error(val message: String) : GarminState
+}
+
 class ProfileViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = (application as VeloCoachApp).repository
+    private val garminPrefs = GarminPrefs(application)
 
     val profile: StateFlow<AthleteProfileEntity?> = repo.observeProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -97,5 +118,63 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun dismissUpdate() {
         AppUpdateChecker.reset()
+    }
+
+    // ————— Garmin Connect —————
+
+    private val _garminState = MutableStateFlow<GarminState>(
+        if (garminPrefs.connected && garminPrefs.email.isNotBlank()) {
+            GarminState.Connected(garminPrefs.email)
+        } else {
+            GarminState.Disconnected
+        }
+    )
+    val garminState: StateFlow<GarminState> = _garminState.asStateFlow()
+
+    /** Email déjà enregistré (pour pré-remplir le champ de connexion). */
+    val garminEmailPrefill: String = garminPrefs.email
+
+    /** Méthode MFA demandée par Garmin (email/SMS), ou null si aucune attente. */
+    private val _garminMfa = MutableStateFlow<String?>(null)
+    val garminMfa: StateFlow<String?> = _garminMfa.asStateFlow()
+
+    private var mfaDeferred: CompletableDeferred<String>? = null
+
+    /** Connexion à Garmin Connect (email + mot de passe, code de vérification si besoin). */
+    fun loginGarmin(email: String, password: String) {
+        viewModelScope.launch {
+            _garminState.value = GarminState.LoggingIn
+            try {
+                GarminClient(garminPrefs).login(email, password) { method ->
+                    mfaDeferred = CompletableDeferred()
+                    _garminMfa.value = method
+                    val code = mfaDeferred!!.await()
+                    _garminMfa.value = null
+                    if (code.isBlank()) {
+                        throw GarminClient.GarminException("Connexion annulée.")
+                    }
+                    code
+                }
+                _garminState.value = GarminState.Connected(email)
+            } catch (e: Exception) {
+                _garminMfa.value = null
+                _garminState.value = GarminState.Error(e.message ?: "Connexion Garmin impossible")
+            }
+        }
+    }
+
+    /** Code de vérification saisi par l'utilisateur (dialog MFA). */
+    fun submitGarminMfaCode(code: String) {
+        mfaDeferred?.complete(code)
+    }
+
+    /** Annule l'attente du code MFA. */
+    fun cancelGarminMfa() {
+        mfaDeferred?.complete("")
+    }
+
+    fun logoutGarmin() {
+        garminPrefs.logout()
+        _garminState.value = GarminState.Disconnected
     }
 }
