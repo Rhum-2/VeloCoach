@@ -136,89 +136,35 @@ fun PlanScreen(
             else -> {}
         }
 
-        // ———————— Plan avant course (objectif daté) ————————
-        raceGoal?.let { goal ->
-            if (goal.raceDateEpochDay > 0) {
-                val input = remember(goal) { com.velocoach.app.domain.RacePlanGenerator.inputOf(goal) }
-                val overview = remember(goal, weekStart) {
-                    com.velocoach.app.domain.RacePlanGenerator.overview(input, weekStart)
-                }
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "🏁 Plan avant course — ${goal.name}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        // Sélecteur d'objectif quand plusieurs sont définis.
-                        if (raceGoals.size > 1) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                raceGoals.forEach { g ->
-                                    androidx.compose.material3.FilterChip(
-                                        selected = raceGoal?.id == g.id,
-                                        onClick = { viewModel.selectGoal(g.id) },
-                                        label = { Text(g.name) }
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            buildString {
-                                if (goal.distanceKm > 0) append("${goal.distanceKm} km")
-                                if (goal.dPlusM > 0) append(" · ${goal.dPlusM} m D+")
-                                if (goal.sport == Sports.RIDE && goal.targetSpeedKmh > 5) {
-                                    append(" · cible ${goal.targetSpeedKmh} km/h")
-                                }
-                                if (goal.sport == Sports.RUN && goal.targetPaceSecPerKm > 0) {
-                                    append(" · cible ${com.velocoach.app.domain.RacePlanGenerator.formatPace(goal.targetPaceSecPerKm)}/km")
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        overview.forEach { week ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    java.time.LocalDate.ofEpochDay(week.startEpochDay)
-                                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
-                                        + (if (week.isRaceWeek) " 🏁" else ""),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    week.phase.label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            "Chaque semaine générée reste adaptée à ta forme du moment : " +
-                                "si la forme est négative, les intensités du plan sont " +
-                                "remplacées par de l'endurance.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+        val activeGoal = raceGoal
+
+        // Tout le contenu bas est dans la liste scrollable : plan avant course,
+        // calendrier 4 semaines puis les jours de la semaine affichée.
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ———————— Plan avant course (objectif daté) ————————
+            if (activeGoal != null && activeGoal.raceDateEpochDay > 0) {
+                item(key = "race-plan") {
+                    RacePlanOverviewCard(
+                        goal = activeGoal,
+                        goals = raceGoals,
+                        weekStart = weekStart,
+                        onSelectGoal = viewModel::selectGoal
+                    )
                 }
             }
-        }
 
-        // ———————— Calendrier défilable sur 4 semaines ————————
-        CalendarCard(
-            calStart = calendarStart,
-            plan = calendarPlan,
-            raceGoal = raceGoal,
-            onPrev = { viewModel.shiftCalendar(-1) },
-            onNext = { viewModel.shiftCalendar(1) },
-            onToday = viewModel::resetCalendar
-        )
+            // ———————— Calendrier défilable sur 4 semaines ————————
+            item(key = "calendar") {
+                CalendarCard(
+                    calStart = calendarStart,
+                    plan = calendarPlan,
+                    raceGoal = raceGoal,
+                    onPrev = { viewModel.shiftCalendar(-1) },
+                    onNext = { viewModel.shiftCalendar(1) },
+                    onToday = viewModel::resetCalendar
+                )
+            }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed((0..6).toList()) { _, index ->
                 val epochDay = weekStart + index
                 val sessions = plan[epochDay] ?: emptyList()
@@ -632,6 +578,85 @@ private fun CalendarCard(
             Text(
                 "🚴 vélo · 🏃 course · 💪 muscu · 🏁 course J — utilise les flèches pour faire défiler",
                 style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Carte « 🏁 Plan avant course » : résumé de l'objectif, sélecteur quand
+ * plusieurs objectifs existent, et vue des semaines restantes avec leur phase.
+ */
+@Composable
+private fun RacePlanOverviewCard(
+    goal: com.velocoach.app.data.RaceGoalEntity,
+    goals: List<com.velocoach.app.data.RaceGoalEntity>,
+    weekStart: Long,
+    onSelectGoal: (Long) -> Unit
+) {
+    val input = remember(goal) { com.velocoach.app.domain.RacePlanGenerator.inputOf(goal) }
+    val overview = remember(input, weekStart) {
+        com.velocoach.app.domain.RacePlanGenerator.overview(input, weekStart)
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "🏁 Plan avant course — ${goal.name}",
+                style = MaterialTheme.typography.titleMedium
+            )
+            // Sélecteur d'objectif quand plusieurs sont définis.
+            if (goals.size > 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    goals.forEach { g ->
+                        androidx.compose.material3.FilterChip(
+                            selected = goal.id == g.id,
+                            onClick = { onSelectGoal(g.id) },
+                            label = { Text(g.name) }
+                        )
+                    }
+                }
+            }
+            Text(
+                buildString {
+                    if (goal.distanceKm > 0) append("${goal.distanceKm} km")
+                    if (goal.dPlusM > 0) append(" · ${goal.dPlusM} m D+")
+                    if (goal.sport == Sports.RIDE && goal.targetSpeedKmh > 5) {
+                        append(" · cible ${goal.targetSpeedKmh} km/h")
+                    }
+                    if (goal.sport == Sports.RUN && goal.targetPaceSecPerKm > 0) {
+                        append(" · cible ${com.velocoach.app.domain.RacePlanGenerator.formatPace(goal.targetPaceSecPerKm)}/km")
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            overview.forEach { week ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        java.time.LocalDate.ofEpochDay(week.startEpochDay)
+                            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
+                            + (if (week.isRaceWeek) " 🏁" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        week.phase.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (week.isRaceWeek) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                "Chaque semaine générée reste adaptée à ta forme du moment : " +
+                    "si la forme est négative, les intensités du plan sont " +
+                    "remplacées par de l'endurance.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
