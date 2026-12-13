@@ -285,6 +285,22 @@ object WorkoutTemplates {
 
     fun strength(): List<Template> = listOf(
         strengthTemplate(
+            "Circuit hiver — 3 × 10 min",
+            "Objectif : circuit renforcement complet inspiré du plan hivernal " +
+                "L'Étape du Tour (FFC).\n\nUn exercice par minute pendant 10 min, " +
+                "récupération 4 min entre les séries.\n\nConseils du coach : technique " +
+                "avant tout — arrête-toi dès que la posture se dégrade. Les succès de " +
+                "l'été se bâtissent l'hiver : 2 à 3 séries, régularité sur la saison.",
+            listOf(
+                Exercise("Fentes", 3, 60, 60),
+                Exercise("Pompes", 3, 60, 60),
+                Exercise("Hip thruster 1 jambe", 3, 60, 60),
+                Exercise("Gainage latéral 1 jambe", 3, 60, 60),
+                Exercise("Mountain climber", 3, 60, 60),
+                Exercise("Gainage facial", 3, 60, 60)
+            )
+        ),
+        strengthTemplate(
             "Corps entier — 20 min",
             "Objectif : renforcement général — séance courte et complète.\n\n" +
                 "Idéale en débutant ou en entretien.\n\nConseils du coach : " +

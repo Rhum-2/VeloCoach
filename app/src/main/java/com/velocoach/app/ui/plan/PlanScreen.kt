@@ -1,6 +1,7 @@
 package com.velocoach.app.ui.plan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +74,9 @@ fun PlanScreen(
     var catalogDay by remember { mutableStateOf<Long?>(null) }
     var showGenerateDialog by remember { mutableStateOf(false) }
     var showGarminDialog by remember { mutableStateOf(false) }
+    // Entêtes repliables : le plan et le calendrier se déplient/replient.
+    var planExpanded by remember { mutableStateOf(true) }
+    var calendarExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -148,7 +155,9 @@ fun PlanScreen(
                         goal = activeGoal,
                         goals = raceGoals,
                         weekStart = weekStart,
-                        onSelectGoal = viewModel::selectGoal
+                        onSelectGoal = viewModel::selectGoal,
+                        expanded = planExpanded,
+                        onToggle = { planExpanded = !planExpanded }
                     )
                 }
             }
@@ -159,6 +168,8 @@ fun PlanScreen(
                     calStart = calendarStart,
                     plan = calendarPlan,
                     raceGoal = raceGoal,
+                    expanded = calendarExpanded,
+                    onToggle = { calendarExpanded = !calendarExpanded },
                     onPrev = { viewModel.shiftCalendar(-1) },
                     onNext = { viewModel.shiftCalendar(1) },
                     onToday = viewModel::resetCalendar
@@ -171,6 +182,7 @@ fun PlanScreen(
                 DayCard(
                     epochDay = epochDay,
                     sessions = sessions,
+                    highlight = epochDay == java.time.LocalDate.now().toEpochDay(),
                     onOpenSession = { onOpenWorkout(it) },
                     onRemoveSession = { workoutId -> viewModel.removeEntry(epochDay, workoutId) },
                     onAddSession = { assignDay = epochDay }
@@ -307,11 +319,28 @@ fun PlanScreen(
 private fun DayCard(
     epochDay: Long,
     sessions: List<WorkoutWithBlocks>,
+    highlight: Boolean,
     onOpenSession: (Long) -> Unit,
     onRemoveSession: (Long) -> Unit,
     onAddSession: () -> Unit
 ) {
-    Card(onClick = onAddSession, modifier = Modifier.fillMaxWidth()) {
+    Card(
+        onClick = onAddSession,
+        modifier = if (highlight) {
+            Modifier
+                .fillMaxWidth()
+                .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+        } else {
+            Modifier.fillMaxWidth()
+        },
+        colors = if (highlight) {
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
+        } else {
+            CardDefaults.cardColors()
+        }
+    ) {
         Row(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.Top
@@ -326,6 +355,13 @@ private fun DayCard(
                     text = Weeks.dayNumber(epochDay),
                     style = MaterialTheme.typography.titleLarge
                 )
+                if (highlight) {
+                    Text(
+                        text = "Aujourd'hui",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -453,6 +489,8 @@ private fun CalendarCard(
     calStart: Long,
     plan: Map<Long, List<WorkoutWithBlocks>>,
     raceGoal: com.velocoach.app.data.RaceGoalEntity?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit
@@ -465,14 +503,32 @@ private fun CalendarCard(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // ———— En-tête : navigation ————
+            // ———— En-tête repliable ————
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() }
+            ) {
+                Text(
+                    "📅 Calendrier (4 semaines)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Replier" else "Déplier"
+                )
+            }
+            if (!expanded) return@Column
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onPrev) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "4 semaines précédentes")
                 }
                 Text(
-                    "Calendrier",
-                    style = MaterialTheme.typography.titleMedium,
+                    "Défilement",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onNext) {
@@ -593,7 +649,9 @@ private fun RacePlanOverviewCard(
     goal: com.velocoach.app.data.RaceGoalEntity,
     goals: List<com.velocoach.app.data.RaceGoalEntity>,
     weekStart: Long,
-    onSelectGoal: (Long) -> Unit
+    onSelectGoal: (Long) -> Unit,
+    expanded: Boolean,
+    onToggle: () -> Unit
 ) {
     val input = remember(goal) { com.velocoach.app.domain.RacePlanGenerator.inputOf(goal) }
     val overview = remember(input, weekStart) {
@@ -601,10 +659,23 @@ private fun RacePlanOverviewCard(
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "🏁 Plan avant course — ${goal.name}",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() }
+            ) {
+                Text(
+                    "🏁 Plan avant course — ${goal.name}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Replier" else "Déplier"
+                )
+            }
+            if (!expanded) return@Column
             // Sélecteur d'objectif quand plusieurs sont définis.
             if (goals.size > 1) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -239,7 +239,13 @@ object RacePlanGenerator {
             sessions += WeeklyPlanner.PlannedSession(day(1), base())
         }
         sessions += WeeklyPlanner.PlannedSession(day(2), base())
-        sessions += WeeklyPlanner.PlannedSession(day(2), base())
+        // Mercredi soir : cross-training course à pied (objectifs vélo) —
+        // complément aérobie sans fatigue musculaire spécifique. Sauf en affûtage.
+        if (input.sport == Sports.RIDE && phase != Phase.AFFUTAGE) {
+            sessions += WeeklyPlanner.PlannedSession(day(2), runCrossTraining(goalLabel))
+        } else {
+            sessions += WeeklyPlanner.PlannedSession(day(2), base())
+        }
         quality2?.let {
             sessions += WeeklyPlanner.PlannedSession(day(3), it)
         } ?: run {
@@ -253,7 +259,10 @@ object RacePlanGenerator {
         if (raceDayOffset != 5) {
             sessions += WeeklyPlanner.PlannedSession(day(5), longRide)
         }
-        // Dimanche : repos (ou course / muscu ajoutées par l'utilisateur).
+        // Dimanche : renforcement musculaire lié à l'objectif (sauf jour de course).
+        if (raceDayOffset != 6) {
+            sessions += WeeklyPlanner.PlannedSession(day(6), renfoFor(input, phase, shape))
+        }
 
         // Jour J : séance dédiée à la course.
         if (raceDayOffset >= 0) {
@@ -304,6 +313,50 @@ object RacePlanGenerator {
         )
     }
 
+    // ———— Séances complémentaires (cross-training + renforcement) ————
+
+    /** Footing course à pied en complément d'un objectif vélo. */
+    private fun runCrossTraining(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Footing complémentaire — 30 min",
+        "Objectif : complément aérobie pour $goalLabel — du volume utile sans fatigue " +
+            "musculaire spécifique vélo.\n\nFooting facile en aisance respiratoire.\n\n" +
+            "Conseils du coach : allure 5:53-6:52/km, tu dois pouvoir parler en phrases " +
+            "complètes. Si tes jambes sont lourdes des séances vélo, raccourcis en 20 min : " +
+            "le rôle de cette séance est de faire du bien, jamais d'ajouter de la fatigue.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 50, 60),
+            WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 1200, 60, 70),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    /**
+     * Renforcement musculaire de la semaine, lié à l'objectif et à la phase
+     * (circuits inspirés du plan hivernal EDT) : lourd en phases foncier/force,
+     * tronc en phases intensité, léger en affûtage ou quand la forme est négative.
+     */
+    private fun renfoFor(
+        input: RaceInput,
+        phase: Phase,
+        shape: Shape
+    ): WorkoutTemplates.Template {
+        val catalogue = WorkoutTemplates.strength()
+        fun pick(prefix: String) = catalogue.first { it.name.startsWith(prefix) }
+        val isRun = input.sport == Sports.RUN
+        return when {
+            shape == Shape.FATIGUED || phase == Phase.AFFUTAGE ->
+                pick("Corps entier — 20 min")
+            phase == Phase.FONCIER || phase == Phase.VELOCITE ->
+                if (isRun) pick("Un tronc solide") else pick("Circuit hiver")
+            phase == Phase.FORCE ->
+                if (isRun) pick("Impacts et atterrissages") else pick("Puissance membres inférieurs")
+            phase == Phase.PUISSANCE ->
+                if (isRun) pick("Puissance membres inférieurs") else pick("Un tronc solide")
+            else -> pick("Un tronc solide") // SPÉCIFIQUE : gainage avant tout
+        }
+    }
+
     private fun trimEndNumbers(value: Double): String =
         if (value == value.toLong().toDouble()) value.toLong().toString()
         else String.format(java.util.Locale.FRENCH, "%.1f", value)
@@ -320,13 +373,24 @@ object RacePlanGenerator {
         wtr: Int,
         goalLabel: String,
         hilly: Boolean
-    ): WorkoutTemplates.Template = when (phase) {
-        Phase.FONCIER -> enduranceProgressive(goalLabel)
-        Phase.VELOCITE -> velocite(goalLabel)
-        Phase.FORCE -> forceBraquet(goalLabel)
-        Phase.PUISSANCE -> puissance(wtr, goalLabel)
-        Phase.SPECIFIQUE -> allureCible(input, goalLabel)
-        Phase.AFFUTAGE -> affutage(goalLabel)
+    ): WorkoutTemplates.Template = if (input.sport == Sports.RUN) {
+        when (phase) {
+            Phase.FONCIER -> runEndurance(goalLabel)
+            Phase.VELOCITE -> runFouilles(goalLabel)
+            Phase.FORCE -> runCotes(goalLabel, reps = 6)
+            Phase.PUISSANCE -> runVma(goalLabel)
+            Phase.SPECIFIQUE -> runAllureCible(input, goalLabel)
+            Phase.AFFUTAGE -> runAffutage(goalLabel)
+        }
+    } else {
+        when (phase) {
+            Phase.FONCIER -> enduranceProgressive(goalLabel)
+            Phase.VELOCITE -> velocite(goalLabel)
+            Phase.FORCE -> forceBraquet(goalLabel)
+            Phase.PUISSANCE -> puissance(wtr, goalLabel)
+            Phase.SPECIFIQUE -> allureCible(input, goalLabel)
+            Phase.AFFUTAGE -> affutage(goalLabel)
+        }
     }
 
     private fun phaseQuality2(
@@ -335,17 +399,145 @@ object RacePlanGenerator {
         wtr: Int,
         goalLabel: String,
         hilly: Boolean
-    ): WorkoutTemplates.Template? = when (phase) {
-        Phase.FONCIER -> sweetSpotIntro(goalLabel)
-        Phase.VELOCITE -> if (hilly) bosse(input, goalLabel, cadenceHaute = true, reps = 3)
-            else sweetSpotIntro(goalLabel)
-        Phase.FORCE -> if (hilly) bosse(input, goalLabel, cadenceHaute = false, reps = 4)
-            else seuil(goalLabel)
-        Phase.PUISSANCE -> allureCible(input, goalLabel)
-        Phase.SPECIFIQUE -> if (hilly) bosse(input, goalLabel, cadenceHaute = false, reps = 5)
-            else puissance(wtr, goalLabel)
-        Phase.AFFUTAGE -> null
+    ): WorkoutTemplates.Template? {
+        if (input.sport == Sports.RUN) {
+            return when (phase) {
+                Phase.FONCIER -> runSeuil(goalLabel)
+                Phase.VELOCITE -> if (hilly) runCotes(goalLabel, reps = 8) else runSeuil(goalLabel)
+                Phase.FORCE -> runSeuil(goalLabel)
+                Phase.PUISSANCE -> runAllureCible(input, goalLabel)
+                Phase.SPECIFIQUE -> runSeuil(goalLabel)
+                Phase.AFFUTAGE -> null
+            }
+        }
+        return when (phase) {
+            Phase.FONCIER -> sweetSpotIntro(goalLabel)
+            Phase.VELOCITE -> if (hilly) bosse(input, goalLabel, cadenceHaute = true, reps = 3)
+                else sweetSpotIntro(goalLabel)
+            Phase.FORCE -> if (hilly) bosse(input, goalLabel, cadenceHaute = false, reps = 4)
+                else seuil(goalLabel)
+            Phase.PUISSANCE -> allureCible(input, goalLabel)
+            Phase.SPECIFIQUE -> if (hilly) bosse(input, goalLabel, cadenceHaute = false, reps = 5)
+                else puissance(wtr, goalLabel)
+            Phase.AFFUTAGE -> null
+        }
     }
+
+    // ———— Variantes course à pied (objectif CAP) ————————————————
+
+    private fun runEndurance(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Footing EF — 35 min (base)",
+        "Objectif : construire la base aérobie du coureur vers $goalLabel.\n\n" +
+            "Footing en aisance respiratoire totale.\n\nConseils du coach : " +
+            "tu dois pouvoir parler en phrases complètes. En phase foncier, " +
+            "ces footings font l'essentiel du volume : ne les rends jamais plus rapides.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 50, 60),
+            WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 1500, 60, 70),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runFouilles(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Foulées — 8 × 15 s",
+        "Objectif : retrouver de la fréquence de foulée vers $goalLabel.\n\n" +
+            "Huit accélérations progressives de 15 s sur terrain souple et plat.\n\n" +
+            "Conseils du coach : récupération en marchant 45 s. Reste relâché — " +
+            "c'est du travail de technique et de vitesse de jambe, pas du sprint.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 65),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 15, 100, 115, repetitions = 8, recoverySeconds = 45
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runCotes(goalLabel: String, reps: Int) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Côtes — $reps × 1 min",
+        "Objectif : force spécifique du coureur vers $goalLabel.\n\n" +
+            "$reps montées d'environ 1 min en côte, récupération en redescendant au calme.\n\n" +
+            "Conseils du coach : appuis courts sous le bassin, regard loin. " +
+            "L'allure monte mais la technique reste propre — si tu te tasses, " +
+            "raccourcis la côte.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 65),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 60, 95, 110, repetitions = reps, recoverySeconds = 90
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runVma(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "VMA — 6 × 2 min",
+        "Objectif : remonter ta VMA pour $goalLabel.\n\n" +
+            "Six blocs de 2 min à l'allure 3-5 km, récupération 2 min en trottinant.\n\n" +
+            "Conseils du coach : allure régulière du premier au dernier bloc — " +
+            "le dernier doit être aussi net que le premier. Jamais la veille de la sortie longue.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 65),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 120, 95, 105, repetitions = 6, recoverySeconds = 120
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runSeuil(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Seuil — 2 × 10 min",
+        "Objectif : remonter le seuil du coureur pour $goalLabel.\n\n" +
+            "Deux blocs de 10 min à l'allure semi-marathon, récupération 2 min en trottinant.\n\n" +
+            "Conseils du coach : effort contrôlé — tu dois sentir que tu pourrais " +
+            "tenir 5 min de plus à la fin de chaque bloc.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 65),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 600, 88, 92, repetitions = 2, recoverySeconds = 120
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runAllureCible(input: RaceInput, goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Allure course — 3 × 10 min",
+        "Objectif : ancrer l'allure de course pour $goalLabel.\n\n" +
+            "Trois blocs de 10 min à l'allure objectif.\n\nConseils du coach : " +
+            (if (input.targetPaceSecPerKm > 0) "allure cible ${formatPace(input.targetPaceSecPerKm)}/km — "
+            else "allure course (85-92 %) — ") +
+            "apprends à la sentir sans regarder la montre : respiration ample, " +
+            "foulée relâchée, cadence stable.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 65),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 600, 85, 92, repetitions = 3, recoverySeconds = 150
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
+
+    private fun runAffutage(goalLabel: String) = WorkoutTemplates.Template(
+        Sports.RUN,
+        "Affûtage — dynamique",
+        "Objectif : arriver frais et affûté pour $goalLabel.\n\n" +
+            "Efforts courts à l'allure course dans un volume réduit.\n\n" +
+            "Conseils du coach : plus rien de fatigant cette semaine — chaque sortie " +
+            "doit se terminer avec l'envie d'en faire plus. Dors, hydrate, prépare ton matériel.",
+        blocks = listOf(
+            WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 600, 50, 60),
+            WorkoutSuggester.SuggestedBlock(
+                BlockType.INTERVAL, 60, 95, 105, repetitions = 6, recoverySeconds = 60
+            ),
+            WorkoutSuggester.SuggestedBlock(BlockType.STEADY, 600, 60, 70),
+            WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+        )
+    )
 
     private fun enduranceProgressive(goalLabel: String) = WorkoutTemplates.Template(
         Sports.RIDE,
@@ -560,25 +752,36 @@ object RacePlanGenerator {
                 "Contrôle ton allure : objectif ${formatPace(input.targetPaceSecPerKm)}/km le jour J."
             else -> "Sortie à allure modérée, aisance respiratoire."
         }
-        val name = if (mode == WeeklyPlanner.WeekendMode.HOME_TRAINER) {
-            "Home trainer progressif — $durationTxt"
-        } else {
-            "Sortie longue — $durationTxt"
+        val isRun = input.sport == Sports.RUN
+        val name = when {
+            isRun -> "Sortie longue course — $durationTxt"
+            mode == WeeklyPlanner.WeekendMode.HOME_TRAINER -> "Home trainer progressif — $durationTxt"
+            else -> "Sortie longue — $durationTxt"
         }
         return WorkoutTemplates.Template(
-            Sports.RIDE,
+            input.sport,
             name,
             "Objectif : construire l'endurance pour $goalLabel — la sortie longue progresse " +
                 "semaine après semaine vers la durée de la course.\n\nConseils du coach : " +
                 "$specTxt $cadenceTxt Nutrition : ~60 g de glucides/heure au-delà de 2 h, " +
                 "teste exactement ce que tu utiliseras le jour de la course.",
-            blocks = listOf(
-                WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 900, 45, 60),
-                WorkoutSuggester.SuggestedBlock(
-                    BlockType.STEADY, (seconds - 1500).coerceAtLeast(600).toInt(), 60, 70
-                ),
-                WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 600, 40, 50)
-            )
+            blocks = if (isRun) {
+                listOf(
+                    WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 300, 50, 60),
+                    WorkoutSuggester.SuggestedBlock(
+                        BlockType.STEADY, (seconds - 600).coerceAtLeast(600).toInt(), 60, 70
+                    ),
+                    WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 300, 50, 60)
+                )
+            } else {
+                listOf(
+                    WorkoutSuggester.SuggestedBlock(BlockType.WARMUP, 900, 45, 60),
+                    WorkoutSuggester.SuggestedBlock(
+                        BlockType.STEADY, (seconds - 1500).coerceAtLeast(600).toInt(), 60, 70
+                    ),
+                    WorkoutSuggester.SuggestedBlock(BlockType.COOLDOWN, 600, 40, 50)
+                )
+            }
         )
     }
 
@@ -597,7 +800,7 @@ object RacePlanGenerator {
             else -> "Pars à l'allure objectif, pas plus vite."
         }
         return WorkoutTemplates.Template(
-            Sports.RIDE,
+            input.sport,
             "🏁 ${input.name} — Jour J",
             "Objectif : LA course — $goalLabel.\n\n" +
                 "Tout ce plan menait à ce jour. Échauffement progressif, puis allure objectif.\n\n" +
