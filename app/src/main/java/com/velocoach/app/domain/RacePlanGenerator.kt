@@ -227,24 +227,28 @@ object RacePlanGenerator {
             (input.raceEpochDay - monday).toInt()
         } else -1
 
+        // Structure de semaine : on ne remplit pas tous les slots 2 × 15 km.
+        // Lundi : vélo + muscu (midi) · Mardi/Jeudi : qualités · Mercredi :
+        // footing (midi) · Vendredi : double · Samedi : sortie longue ·
+        // Dimanche : repos.
         val sessions = mutableListOf<WeeklyPlanner.PlannedSession>()
         val weekdayCycling = listOf(base(), spin(), base(), spin(), base())
-        // Lundi → vendredi : base / spin entrecoupés des qualités.
+        // Lundi : vélo de base + renforcement musculaire lié à l'objectif (midi).
         sessions += WeeklyPlanner.PlannedSession(day(0), weekdayCycling[0])
-        sessions += WeeklyPlanner.PlannedSession(day(0), spin())
+        sessions += WeeklyPlanner.PlannedSession(day(0), renfoFor(input, phase, shape))
         quality1?.let {
             sessions += WeeklyPlanner.PlannedSession(day(1), it)
         } ?: run {
             sessions += WeeklyPlanner.PlannedSession(day(1), weekdayCycling[1])
             sessions += WeeklyPlanner.PlannedSession(day(1), base())
         }
-        sessions += WeeklyPlanner.PlannedSession(day(2), base())
-        // Mercredi soir : cross-training course à pied (objectifs vélo) —
-        // complément aérobie sans fatigue musculaire spécifique. Sauf en affûtage.
-        if (input.sport == Sports.RIDE && phase != Phase.AFFUTAGE) {
-            sessions += WeeklyPlanner.PlannedSession(day(2), runCrossTraining(goalLabel))
-        } else {
+        // Mercredi : footing le midi (cross-training, complément aérobie sans
+        // fatigue spécifique) — remplacé par du vélo doux en affûtage.
+        if (phase == Phase.AFFUTAGE) {
             sessions += WeeklyPlanner.PlannedSession(day(2), base())
+        } else {
+            sessions += WeeklyPlanner.PlannedSession(day(2), runCrossTraining(goalLabel))
+            sessions += WeeklyPlanner.PlannedSession(day(2), spin())
         }
         quality2?.let {
             sessions += WeeklyPlanner.PlannedSession(day(3), it)
@@ -259,10 +263,7 @@ object RacePlanGenerator {
         if (raceDayOffset != 5) {
             sessions += WeeklyPlanner.PlannedSession(day(5), longRide)
         }
-        // Dimanche : renforcement musculaire lié à l'objectif (sauf jour de course).
-        if (raceDayOffset != 6) {
-            sessions += WeeklyPlanner.PlannedSession(day(6), renfoFor(input, phase, shape))
-        }
+        // Dimanche : repos (ou course / muscu ajoutées par l'utilisateur).
 
         // Jour J : séance dédiée à la course.
         if (raceDayOffset >= 0) {
@@ -275,6 +276,10 @@ object RacePlanGenerator {
         // ———— Note du coach : phase + allègement + forme ————
         val note = buildString {
             append("Phase ${phase.label} (J-${(wtr * 7).coerceAtLeast(0)}) : ${phase.focus}")
+            append("\n\nStructure de la semaine : lundi vélo + muscu (midi), " +
+                "mardi et jeudi qualités, mercredi footing (midi), vendredi double 15 km, " +
+                "samedi sortie longue, dimanche repos. Tous les slots ne sont pas remplis : " +
+                "l'équilibre vélo/course/muscu fait partie du plan.")
             if (plannedEase) {
                 append("\n\nSemaine d'allègement planifiée : volume réduit de ~30 % " +
                     "pour assimiler les blocs précédents.")

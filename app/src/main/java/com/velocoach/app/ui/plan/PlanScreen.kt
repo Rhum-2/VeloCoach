@@ -262,9 +262,15 @@ fun PlanScreen(
                     Text(
                         "Forme actuelle : " + trainingStatus.formLabel() +
                             " (" + trainingStatus.formValue() + ")\n\n" +
-                            "Lundi → vendredi : 2 séances de 15 km par jour, intensité " +
-                            "modulée par le coach. Choisis la séance du samedi ; le " +
-                            "dimanche reste libre (repos, muscu ou course).\n\n" +
+                            (if (raceWeekPlan != null) {
+                                "Structure : lundi vélo + muscu, mardi/jeudi qualités, " +
+                                    "mercredi footing, vendredi double 15 km, samedi sortie " +
+                                    "longue, dimanche repos.\n\n"
+                            } else {
+                                "Lundi → vendredi : 2 séances de 15 km par jour, intensité " +
+                                    "modulée par le coach. Choisis la séance du samedi ; le " +
+                                    "dimanche reste libre (repos, muscu ou course).\n\n"
+                            }) +
                             "Les jours déjà remplis ne sont pas modifiés."
                     )
                 }
