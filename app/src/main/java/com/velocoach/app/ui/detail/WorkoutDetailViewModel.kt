@@ -27,6 +27,11 @@ class WorkoutDetailViewModel(
         .map { it?.maxHeartRate ?: 0 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /** Mode de cible choisi à la génération de semaine : "FTP" ou "HR". */
+    val targetMode: StateFlow<String> = app.repository.observeProfile()
+        .map { it?.targetMode ?: "FTP" }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "FTP")
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             val id = workout.value?.workout?.id

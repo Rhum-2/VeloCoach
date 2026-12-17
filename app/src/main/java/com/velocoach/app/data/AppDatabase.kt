@@ -216,6 +216,16 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Mode de cible choisi à la génération de semaine : % FTP (défaut)
+        // ou % FC max. Une seule ligne dans athlete_profile (id = 1).
+        db.execSQL(
+            "ALTER TABLE athlete_profile ADD COLUMN targetMode TEXT NOT NULL DEFAULT 'FTP'"
+        )
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -247,7 +257,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         ActivityEntity::class,
         RaceGoalEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

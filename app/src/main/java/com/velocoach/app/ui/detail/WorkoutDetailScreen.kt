@@ -67,6 +67,7 @@ fun WorkoutDetailScreen(
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val ftp by viewModel.ftp.collectAsStateWithLifecycle()
     val maxHeartRate by viewModel.maxHeartRate.collectAsStateWithLifecycle()
+    val targetMode by viewModel.targetMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -168,7 +169,7 @@ fun WorkoutDetailScreen(
                 }
                 item {
                     Button(
-                        onClick = { FitExporter.share(context, current, maxHeartRate) },
+                        onClick = { FitExporter.share(context, current, maxHeartRate, targetMode) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Exporter vers Garmin (.fit)")
@@ -193,7 +194,8 @@ fun WorkoutDetailScreen(
                                 Text(blockTitle(block, current.workout.sport), style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = Sports.blockSummary(
-                                        block, current.workout.sport, ftp, maxHeartRate
+                                        block, current.workout.sport, ftp, maxHeartRate,
+                                        preferHr = targetMode == "HR"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

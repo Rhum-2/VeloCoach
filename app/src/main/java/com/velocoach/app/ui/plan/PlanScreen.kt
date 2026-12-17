@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +69,8 @@ fun PlanScreen(
     val raceGoals by viewModel.raceGoals.collectAsStateWithLifecycle()
     val calendarStart by viewModel.calendarStart.collectAsStateWithLifecycle()
     val calendarPlan by viewModel.calendarPlan.collectAsStateWithLifecycle()
+    // Profil (FTP / FC max / mode de cible) pour le choix à la génération.
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     // Type de semaine recommandé par le coach selon la forme du moment (CTL/ATL).
     val weekType = remember(trainingStatus) { WeeklyPlanner.weekTypeFor(trainingStatus.shape) }
     var assignDay by remember { mutableStateOf<Long?>(null) }
@@ -224,6 +227,13 @@ fun PlanScreen(
     }
 
     if (showGenerateDialog) {
+        // Choix des cibles demandé à chaque génération (impossible à régler
+        // côté Garmin) : % FTP (watts) ou % FC max (bpm). Présélection =
+        // dernier choix mémorisé dans le profil.
+        val savedTargetMode = profile?.targetMode ?: "FTP"
+        var targetMode by remember(showGenerateDialog, savedTargetMode) {
+            mutableStateOf(savedTargetMode)
+        }
         // Si un objectif de course est défini, la semaine suit le plan avant course.
         val activeGoal = raceGoal?.takeIf { it.raceDateEpochDay > 0 }
         val raceWeekPlan = if (activeGoal != null) {
@@ -273,18 +283,47 @@ fun PlanScreen(
                             }) +
                             "Les jours déjà remplis ne sont pas modifiés."
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        "Cibles des séances :",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = targetMode == "FTP",
+                            onClick = { targetMode = "FTP" },
+                            label = { Text("% FTP (watts)") }
+                        )
+                        FilterChip(
+                            selected = targetMode == "HR",
+                            onClick = { targetMode = "HR" },
+                            label = { Text("% FC max (bpm)") }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        if (targetMode == "HR") {
+                            "Cibles en % FC max — utilisé pour l'affichage, " +
+                                "l'export .fit et la synchro Garmin (le choix est mémorisé)."
+                        } else {
+                            "Cibles en % FTP (watts) — utilisé pour l'affichage, " +
+                                "l'export .fit et la synchro Garmin (le choix est mémorisé)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.LONG_RIDE)
+                    viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.LONG_RIDE, targetMode)
                     showGenerateDialog = false
                 }) { Text("Sortie longue") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.HOME_TRAINER)
+                        viewModel.generateWeek(weekStart, WeeklyPlanner.WeekendMode.HOME_TRAINER, targetMode)
                         showGenerateDialog = false
                     }) { Text("Home trainer") }
                     TextButton(onClick = { showGenerateDialog = false }) { Text("Annuler") }

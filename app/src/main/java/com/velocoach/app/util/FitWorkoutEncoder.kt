@@ -70,9 +70,10 @@ object FitWorkoutEncoder {
         workoutName: String,
         sport: String,
         blocks: List<WorkoutBlockEntity>,
-        maxHeartRate: Int = 0
+        maxHeartRate: Int = 0,
+        targetMode: String = "FTP"
     ): ByteArray {
-        val steps = buildSteps(sport, blocks, maxHeartRate)
+        val steps = buildSteps(sport, blocks, maxHeartRate, targetMode)
         val out = ByteWriter()
 
         // —— En-tête (14 octets) ——
@@ -152,7 +153,8 @@ object FitWorkoutEncoder {
     private fun buildSteps(
         sport: String,
         blocks: List<WorkoutBlockEntity>,
-        maxHeartRate: Int
+        maxHeartRate: Int,
+        targetMode: String
     ): List<FitStep> {
         val steps = mutableListOf<FitStep>()
         blocks.sortedBy { it.orderIndex }.forEach { block ->
@@ -255,16 +257,27 @@ object FitWorkoutEncoder {
     private fun stepTarget(
         sport: String,
         block: WorkoutBlockEntity,
-        maxHeartRate: Int
+        maxHeartRate: Int,
+        targetMode: String = "FTP"
     ): Triple<Int, Int, Int> {
+        val (hrL, hrH) = Sports.effectiveHrPercent(block, sport)
+        // Mode % FC max choisi à la génération : cible cardio prioritaire,
+        // même si le bloc a aussi des % FTP.
+        if (targetMode == "HR" && maxHeartRate > 0 && (hrL > 0 || hrH > 0)) {
+            return Triple(
+                TARGET_HEART_RATE,
+                hrL * maxHeartRate / 100,
+                hrH * maxHeartRate / 100
+            )
+        }
         if (sport == Sports.RIDE && (block.powerLow > 0 || block.powerHigh > 0)) {
             return Triple(TARGET_POWER, block.powerLow, block.powerHigh)
         }
-        if ((block.hrLow > 0 || block.hrHigh > 0) && maxHeartRate > 0) {
+        if ((hrL > 0 || hrH > 0) && maxHeartRate > 0) {
             return Triple(
                 TARGET_HEART_RATE,
-                block.hrLow * maxHeartRate / 100,
-                block.hrHigh * maxHeartRate / 100
+                hrL * maxHeartRate / 100,
+                hrH * maxHeartRate / 100
             )
         }
         return Triple(TARGET_OPEN, 0, 0)

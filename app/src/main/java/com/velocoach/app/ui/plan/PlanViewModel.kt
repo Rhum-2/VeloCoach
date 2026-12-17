@@ -155,13 +155,14 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
                     val p = profile.value
                     val ftp = p?.ftpWatts ?: 0
                     val maxHr = p?.maxHeartRate ?: 0
+                    val mode = p?.targetMode ?: "FTP"
                     val client = GarminClient(GarminPrefs(getApplication()))
                     var done = 0
                     for ((day, dayWorkouts) in entries) {
                         val date = LocalDate.ofEpochDay(day)
                             .format(DateTimeFormatter.ISO_LOCAL_DATE)
                         for (w in dayWorkouts) {
-                            val json = GarminWorkoutBuilder.build(w, ftp, maxHr)
+                            val json = GarminWorkoutBuilder.build(w, ftp, maxHr, mode)
                             val workoutId = client.createWorkout(json)
                             client.scheduleWorkout(workoutId, date)
                             done++
@@ -221,9 +222,16 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
      * - sinon : semaine type 2 × 15 km / jour pilotée par la forme.
      * Les jours déjà remplis ne sont pas modifiés.
      */
-    fun generateWeek(weekStartEpochDay: Long, mode: WeeklyPlanner.WeekendMode) {
+    fun generateWeek(
+        weekStartEpochDay: Long,
+        mode: WeeklyPlanner.WeekendMode,
+        targetMode: String = "FTP"
+    ) {
         viewModelScope.launch {
             _generating.value = true
+            // Mémorise le choix des cibles (% FTP ou % FC max) : il pilote
+            // ensuite l'affichage, l'export .fit et la synchro Garmin.
+            repo.saveTargetMode(targetMode)
             // Le coach choisit le type de semaine selon la forme du moment
             // (allègement si fatigué, développement si en forme, etc.).
             val shape = trainingStatus.value.shape

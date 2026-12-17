@@ -93,7 +93,11 @@ data class AthleteProfileEntity(
     val goal: String = "FITNESS",
     // Fréquence cardiaque maximale (bpm) : sert à convertir les cibles en
     // % FC max en bpm concrets (affichage + export .fit).
-    val maxHeartRate: Int = 0
+    val maxHeartRate: Int = 0,
+    // Mode de cible choisi à la génération de semaine : "FTP" (% FTP, watts)
+    // ou "HR" (% FC max, bpm). Mémorisé pour piloter l'affichage, l'export
+    // .fit et les séances envoyées à Garmin Connect.
+    val targetMode: String = "FTP"
 )
 
 /**

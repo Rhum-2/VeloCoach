@@ -57,6 +57,17 @@ object Sports {
         else -> 96
     }
 
+    /**
+     * Cibles FC effectives d'un bloc, en % FC max :
+     * hrLow/hrHigh si elles sont renseignées, sinon conversion depuis les
+     * % FTP (vélo) ou % allure seuil (course). Sert quand l'utilisateur a
+     * choisi le mode % FC max pour un bloc créé uniquement en puissance.
+     */
+    fun effectiveHrPercent(block: WorkoutBlockEntity, sport: String): Pair<Int, Int> {
+        if (block.hrLow > 0 || block.hrHigh > 0) return block.hrLow to block.hrHigh
+        return hrFromPercent(sport, block.powerLow, block.powerHigh)
+    }
+
     /** % allure seuil (course) → % FC max. */
     private fun hrFromRunPercent(pct: Int): Int = when {
         pct <= 0 -> 0
@@ -77,12 +88,15 @@ object Sports {
         block: WorkoutBlockEntity,
         sport: String,
         ftp: Int,
-        maxHeartRate: Int = 0
+        maxHeartRate: Int = 0,
+        preferHr: Boolean = false
     ): String {
-        // Cible cardio affichée uniquement si elle a été choisie explicitement
-        // (pas de cible puissance / allure) — même priorité que l'export .fit.
-        val hr = if (block.powerLow <= 0 && block.powerHigh <= 0) {
-            formatHrRange(block, maxHeartRate)
+        // Cible cardio affichée si elle a été choisie explicitement (pas de
+        // cible puissance / allure) ou si l'utilisateur a choisi le mode
+        // % FC max — même priorité que l'export .fit et Garmin.
+        val (hrL, hrH) = effectiveHrPercent(block, sport)
+        val hr = if (hrL > 0 && (preferHr || (block.powerLow <= 0 && block.powerHigh <= 0))) {
+            formatHrRange(hrL, hrH, block, maxHeartRate)
         } else {
             null
         }
@@ -125,6 +139,16 @@ object Sports {
      */
     fun formatHrRange(block: WorkoutBlockEntity, maxHeartRate: Int): String? {
         if (block.hrLow <= 0 && block.hrHigh <= 0) return null
+        return formatHrRange(block.hrLow, block.hrHigh, block, maxHeartRate)
+    }
+
+    /** Variante avec des % FC max explicites (calculés si besoin depuis la puissance). */
+    fun formatHrRange(
+        hrLow: Int,
+        hrHigh: Int,
+        block: WorkoutBlockEntity,
+        maxHeartRate: Int
+    ): String {
         val prefix = if (block.type == BlockType.INTERVAL) {
             "${block.repetitions} × ${block.durationSeconds} s @ "
         } else {
@@ -134,9 +158,9 @@ object Sports {
             " · récup ${block.recoverySeconds} s"
         } else ""
         return if (maxHeartRate > 0) {
-            "$prefix${block.hrLow * maxHeartRate / 100}–${block.hrHigh * maxHeartRate / 100} bpm$rec"
+            "$prefix${hrLow * maxHeartRate / 100}–${hrHigh * maxHeartRate / 100} bpm$rec"
         } else {
-            "$prefix${block.hrLow}–${block.hrHigh} % FC max$rec"
+            "$prefix${hrLow}–${hrHigh} % FC max$rec"
         }
     }
 

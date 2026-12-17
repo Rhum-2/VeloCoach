@@ -21,10 +21,13 @@ import org.json.JSONObject
  *   (plages personnalisées via targetValueOne/targetValueTwo).
  *
  * Choix de la cible (même priorité que l'export .fit) :
- * - vélo avec % FTP → cible puissance en watts (FTP × %),
+ * - mode "HR" (choisi à la génération de semaine) → cible FC en bpm (% FC
+ *   max × FC max), même si le bloc a aussi des % FTP ;
+ * - mode "FTP" → vélo avec % FTP → cible puissance en watts (FTP × %),
  * - bloc cardio (% FC max) → cible FC en bpm si la FC max est connue,
  * - course → pas de cible structurée (les % d'allure seuil restent dans la
- *   description du bloc, Garmin n'accepte pas cette unité ici),
+ *   description du bloc, Garmin n'accepte pas cette unité ici ; en mode HR,
+ *   la cible FC en bpm est envoyée),
  * - muscu → pas de cible.
  */
 object GarminWorkoutBuilder {
@@ -51,7 +54,23 @@ object GarminWorkoutBuilder {
     }
 
     /** Cible de l'étape : null = pas de cible (open). */
-    private fun target(block: WorkoutBlockEntity, sport: String, ftp: Int, maxHeartRate: Int): JSONObject? {
+    private fun target(
+        block: WorkoutBlockEntity,
+        sport: String,
+        ftp: Int,
+        maxHeartRate: Int,
+        preferHr: Boolean
+    ): JSONObject? {
+        val (hrL, hrH) = Sports.effectiveHrPercent(block, sport)
+        // Mode % FC max choisi à la génération : cible cardio prioritaire
+        // (bpm), même si le bloc a aussi des % FTP.
+        if (preferHr && maxHeartRate > 0 && (hrL > 0 || hrH > 0)) {
+            return JSONObject()
+                .put("workoutTargetTypeId", 4)
+                .put("workoutTargetTypeKey", "heart.rate.zone")
+                .put("targetValueOne", (hrL * maxHeartRate / 100).toDouble())
+                .put("targetValueTwo", (hrH * maxHeartRate / 100).toDouble())
+        }
         // Puissance prioritaire (vélo uniquement) : % FTP → watts.
         if (sport == Sports.RIDE && block.powerLow > 0 && block.powerHigh > 0 && ftp > 0) {
             return JSONObject()
@@ -61,14 +80,12 @@ object GarminWorkoutBuilder {
                 .put("targetValueTwo", (block.powerHigh * ftp / 100).toDouble())
         }
         // Cible cardio explicite : % FC max → bpm.
-        if (block.powerLow <= 0 && block.powerHigh <= 0 &&
-            (block.hrLow > 0 || block.hrHigh > 0) && maxHeartRate > 0
-        ) {
+        if (maxHeartRate > 0 && (hrL > 0 || hrH > 0)) {
             return JSONObject()
                 .put("workoutTargetTypeId", 4)
                 .put("workoutTargetTypeKey", "heart.rate.zone")
-                .put("targetValueOne", (block.hrLow * maxHeartRate / 100).toDouble())
-                .put("targetValueTwo", (block.hrHigh * maxHeartRate / 100).toDouble())
+                .put("targetValueOne", (hrL * maxHeartRate / 100).toDouble())
+                .put("targetValueTwo", (hrH * maxHeartRate / 100).toDouble())
         }
         return null
     }
@@ -79,17 +96,24 @@ object GarminWorkoutBuilder {
         sport: String,
         ftp: Int,
         maxHeartRate: Int,
+        preferHr: Boolean,
         iteration: Int,
         iterations: Int
     ): String {
-        val summary = Sports.blockSummary(block, sport, ftp, maxHeartRate)
+        val summary = Sports.blockSummary(block, sport, ftp, maxHeartRate, preferHr)
         val label = block.label.ifBlank { typeLabel(block.type) }
         val iterationSuffix = if (iterations > 1) " (${iteration + 1}/$iterations)" else ""
         return "$label — $summary$iterationSuffix"
     }
 
-    fun build(workout: WorkoutWithBlocks, ftp: Int, maxHeartRate: Int): JSONObject {
+    fun build(
+        workout: WorkoutWithBlocks,
+        ftp: Int,
+        maxHeartRate: Int,
+        targetMode: String = "FTP"
+    ): JSONObject {
         val sport = workout.workout.sport
+        val preferHr = targetMode == "HR"
         val (sportId, sportKey) = sportType(sport)
         val sportJson = JSONObject().put("sportTypeId", sportId).put("sportTypeKey", sportKey)
 
@@ -110,9 +134,9 @@ object GarminWorkoutBuilder {
                     .put("endConditionValue", block.durationSeconds.toDouble())
                     .put(
                         "description",
-                        description(block, sport, ftp, maxHeartRate, iteration, iterations)
+                        description(block, sport, ftp, maxHeartRate, preferHr, iteration, iterations)
                     )
-                target(block, sport, ftp, maxHeartRate)?.let { step.put("targetType", it) }
+                target(block, sport, ftp, maxHeartRate, preferHr)?.let { step.put("targetType", it) }
                 steps.put(step)
                 totalSeconds += block.durationSeconds
                 if (iteration < iterations - 1 && block.recoverySeconds > 0) {

@@ -13,8 +13,13 @@ import java.text.Normalizer
  */
 object FitExporter {
 
-    fun share(context: Context, workout: WorkoutWithBlocks, maxHeartRate: Int = 0) {
-        val uri = export(context, workout, maxHeartRate)
+    fun share(
+        context: Context,
+        workout: WorkoutWithBlocks,
+        maxHeartRate: Int = 0,
+        targetMode: String = "FTP"
+    ) {
+        val uri = export(context, workout, maxHeartRate, targetMode)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/octet-stream"
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -23,13 +28,19 @@ object FitExporter {
         context.startActivity(Intent.createChooser(intent, "Exporter la séance (.fit)"))
     }
 
-    private fun export(context: Context, workout: WorkoutWithBlocks, maxHeartRate: Int): android.net.Uri {
+    private fun export(
+        context: Context,
+        workout: WorkoutWithBlocks,
+        maxHeartRate: Int,
+        targetMode: String
+    ): android.net.Uri {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val bytes = FitWorkoutEncoder.encode(
             workoutName = workout.workout.name,
             sport = workout.workout.sport,
             blocks = workout.blocks.sortedBy { it.orderIndex },
-            maxHeartRate = maxHeartRate
+            maxHeartRate = maxHeartRate,
+            targetMode = targetMode
         )
         val file = File(dir, "velocoach-${slug(workout.workout.name)}.fit")
         file.writeBytes(bytes)

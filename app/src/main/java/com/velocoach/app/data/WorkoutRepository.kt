@@ -97,6 +97,18 @@ class WorkoutRepository(
         )
     }
 
+    /**
+     * Mémorise le mode de cible choisi à la génération de semaine :
+     * "FTP" (% FTP, watts) ou "HR" (% FC max, bpm). Sert ensuite à
+     * l'affichage, à l'export .fit et à la synchro Garmin.
+     */
+    suspend fun saveTargetMode(mode: String) {
+        val current = athleteProfileDao.get()
+        athleteProfileDao.upsert(
+            (current ?: AthleteProfileEntity()).copy(targetMode = mode)
+        )
+    }
+
     fun observeRides() = rideDao.observeAll()
 
     // ———— Objectifs course (plan multi-semaines, plusieurs par an) ————
