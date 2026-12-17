@@ -100,6 +100,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repo.saveMaxHeartRate(bpm) }
     }
 
+    /**
+     * Force le mode de cible des entraînements : "FTP" (% FTP, watts) ou
+     * "HR" (% FC max, bpm). Sert à la génération de semaine, à l'affichage,
+     * à l'export .fit et à la synchro Garmin.
+     */
+    fun setTargetMode(mode: String) {
+        viewModelScope.launch { repo.saveTargetMode(mode) }
+    }
+
     fun setGoal(goal: String) {
         viewModelScope.launch { repo.saveGoal(goal) }
     }

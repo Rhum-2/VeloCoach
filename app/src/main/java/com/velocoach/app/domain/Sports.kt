@@ -58,6 +58,24 @@ object Sports {
     }
 
     /**
+     * Convertit un texte coach : remplace les plages et valeurs « % FTP »
+     * par leurs équivalents en % FC max (mode cibles cardio). Ex :
+     * « reste sous 75 % FTP » → « reste sous 68 % FC max ».
+     */
+    fun descriptionToHr(description: String): String {
+        val range = Regex("(\\d+)\\s*[-–—]\\s*(\\d+)\\s*% FTP")
+        var out = range.replace(description) { m ->
+            val l = hrFromPower(m.groupValues[1].toInt())
+            val h = hrFromPower(m.groupValues[2].toInt())
+            "${minOf(l, h)}–${maxOf(l, h)} % FC max"
+        }
+        out = Regex("(\\d+)\\s*% FTP").replace(out) { m ->
+            "${hrFromPower(m.groupValues[1].toInt())} % FC max"
+        }
+        return out
+    }
+
+    /**
      * Cibles FC effectives d'un bloc, en % FC max :
      * hrLow/hrHigh si elles sont renseignées, sinon conversion depuis les
      * % FTP (vélo) ou % allure seuil (course). Sert quand l'utilisateur a

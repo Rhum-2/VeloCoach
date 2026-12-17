@@ -160,6 +160,46 @@ fun ProfileScreen(
                 }
             }
 
+            // ————— Cibles des séances : % FTP ou % FC max —————
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Cibles des séances", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Force les cibles de tes entraînements (génération de semaine, " +
+                            "affichage, export .fit et synchro Garmin) selon le matériel " +
+                            "dont tu disposes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.FilterChip(
+                            selected = (profile?.targetMode ?: "FTP") == "FTP",
+                            onClick = { viewModel.setTargetMode("FTP") },
+                            label = { Text("% FTP (watts)") }
+                        )
+                        androidx.compose.material3.FilterChip(
+                            selected = (profile?.targetMode ?: "FTP") == "HR",
+                            onClick = { viewModel.setTargetMode("HR") },
+                            label = { Text("% FC max (bpm)") }
+                        )
+                    }
+                    Text(
+                        if ((profile?.targetMode ?: "FTP") == "HR") {
+                            "Mode FC : les séances générées affichent des plages de " +
+                                "fréquence cardiaque (bpm) — idéal sans capteur de puissance."
+                        } else {
+                            "Mode FTP : les séances générées affichent des plages de " +
+                                "puissance en watts (nécessite un capteur de puissance)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             // —————— Garmin Connect ——————
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(

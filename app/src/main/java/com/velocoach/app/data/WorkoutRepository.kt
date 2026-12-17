@@ -41,9 +41,17 @@ class WorkoutRepository(
 
     /** Crée une séance complète depuis un modèle du catalogue et renvoie son id. */
     suspend fun createFromTemplate(template: com.velocoach.app.domain.WorkoutTemplates.Template): Long {
+        // Mode de cible choisi (% FTP ou % FC max) : en mode FC, le texte
+        // coach est converti (% FTP → % FC max équivalents) pour que les
+        // séances générées soient directement lisibles au cardio.
+        val preferHr = (athleteProfileDao.get()?.targetMode ?: "FTP") == "HR"
         val workout = WorkoutEntity(
             name = template.name,
-            description = template.description,
+            description = if (preferHr) {
+                com.velocoach.app.domain.Sports.descriptionToHr(template.description)
+            } else {
+                template.description
+            },
             sport = template.sport
         )
         val blocks = template.blocks.mapIndexed { index, block ->

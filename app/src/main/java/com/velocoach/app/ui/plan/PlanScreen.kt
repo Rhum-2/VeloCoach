@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.velocoach.app.data.BlockType
 import com.velocoach.app.data.WorkoutWithBlocks
 import com.velocoach.app.domain.Sports
 import com.velocoach.app.domain.WeeklyPlanner
@@ -186,6 +187,9 @@ fun PlanScreen(
                     epochDay = epochDay,
                     sessions = sessions,
                     highlight = epochDay == java.time.LocalDate.now().toEpochDay(),
+                    ftp = profile?.ftpWatts ?: 0,
+                    maxHeartRate = profile?.maxHeartRate ?: 0,
+                    preferHr = (profile?.targetMode ?: "FTP") == "HR",
                     onOpenSession = { onOpenWorkout(it) },
                     onRemoveSession = { workoutId -> viewModel.removeEntry(epochDay, workoutId) },
                     onAddSession = { assignDay = epochDay }
@@ -365,6 +369,9 @@ private fun DayCard(
     epochDay: Long,
     sessions: List<WorkoutWithBlocks>,
     highlight: Boolean,
+    ftp: Int,
+    maxHeartRate: Int,
+    preferHr: Boolean,
     onOpenSession: (Long) -> Unit,
     onRemoveSession: (Long) -> Unit,
     onAddSession: () -> Unit
@@ -442,6 +449,27 @@ private fun DayCard(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                // Cibles des blocs de travail, dans le mode
+                                // choisi (% FTP ou % FC max). Pas d'affichage
+                                // pour la muscu (séries × durée déjà claires).
+                                val targets = if (session.workout.sport == Sports.STRENGTH) "" else session.blocks
+                                    .filter {
+                                        it.type == BlockType.INTERVAL || it.type == BlockType.STEADY
+                                    }
+                                    .joinToString(" · ") {
+                                        Sports.blockSummary(
+                                            it, session.workout.sport, ftp, maxHeartRate, preferHr
+                                        )
+                                    }
+                                if (targets.isNotBlank()) {
+                                    Text(
+                                        text = targets,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             IconButton(onClick = { onRemoveSession(session.workout.id) }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Retirer la séance")
